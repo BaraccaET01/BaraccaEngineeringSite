@@ -1,4 +1,31 @@
 (() => {
+  const cleanArticleHtml = (html) => {
+    const allowed = new Set(['P', 'H2', 'H3', 'STRONG', 'B', 'EM', 'I', 'U', 'A', 'UL', 'OL', 'LI', 'BLOCKQUOTE', 'BR']);
+    const parsed = new DOMParser().parseFromString(String(html || ''), 'text/html');
+    const cleanNode = (node) => {
+      if (node.nodeType === Node.TEXT_NODE) return document.createTextNode(node.textContent || '');
+      if (node.nodeType !== Node.ELEMENT_NODE) return document.createDocumentFragment();
+      if (!allowed.has(node.tagName)) {
+        const fragment = document.createDocumentFragment();
+        Array.from(node.childNodes).forEach((child) => fragment.append(cleanNode(child)));
+        return fragment;
+      }
+      const clean = document.createElement(node.tagName.toLowerCase());
+      if (node.tagName === 'A') {
+        const href = node.getAttribute('href') || '';
+        if (/^(https?:|mailto:)/i.test(href)) {
+          clean.href = href;
+          clean.target = '_blank';
+          clean.rel = 'noopener noreferrer';
+        }
+      }
+      Array.from(node.childNodes).forEach((child) => clean.append(cleanNode(child)));
+      return clean;
+    };
+    const output = document.createElement('div');
+    Array.from(parsed.body.childNodes).forEach((node) => output.append(cleanNode(node)));
+    return output;
+  };
   // Archivio HTML di riserva: con Supabase configurato, Home e News usano solo il database.
   const NEWS_ARTICLES = Array.from(document.querySelectorAll('.news-source .news-entry')).map((entry) => ({
     id: entry.dataset.id || '',
@@ -160,7 +187,7 @@
           category: item.category || 'BET / NEWS',
           imageUrl: item.image_url || '',
           visual: 'car',
-          body: String(item.body || '').split(/\n\s*\n/).map((part) => part.trim()).filter(Boolean),
+          body: String(item.body || ''),
       }));
       sortedNews = sortNews(liveArticles);
       liveNewsEmptyMessage = sortedNews.length ? '' : 'Nessuna news pubblicata al momento.';
@@ -205,13 +232,22 @@
     } else {
       cover.hidden = true;
     }
-    const paragraphs = Array.isArray(item.body) ? item.body : [item.body || ''];
     const story = newsDialog.querySelector('.dialog-body');
-    story.replaceChildren(...paragraphs.filter(Boolean).map((paragraph) => {
-      const element = document.createElement('p');
-      element.textContent = paragraph;
-      return element;
-    }));
+    if (Array.isArray(item.body)) {
+      story.replaceChildren(...item.body.filter(Boolean).map((paragraph) => {
+        const element = document.createElement('p');
+        element.textContent = paragraph;
+        return element;
+      }));
+    } else {
+      const rawBody = item.body || '';
+      if (/<\/?[a-z][\s\S]*>/i.test(rawBody)) story.replaceChildren(cleanArticleHtml(rawBody));
+      else story.replaceChildren(...rawBody.split(/\n\s*\n/).map((paragraph) => paragraph.trim()).filter(Boolean).map((paragraph) => {
+        const element = document.createElement('p');
+        element.textContent = paragraph;
+        return element;
+      }));
+    }
     newsDialog.showModal();
   }));
   newsDialog.querySelector('.dialog-close').addEventListener('click', () => newsDialog.close());
