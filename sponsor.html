@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>(()=>{try{if(sessionStorage.getItem('bet-intro-seen'))return;sessionStorage.setItem('bet-intro-seen','1')}catch(e){return}const root=document.documentElement;root.classList.add('show-bet-intro');setTimeout(()=>root.classList.add('bet-intro-logo-in'),250);setTimeout(()=>root.classList.add('bet-intro-horse-out'),1800);setTimeout(()=>root.classList.add('bet-intro-leaving'),2200);setTimeout(()=>root.classList.remove('show-bet-intro','bet-intro-logo-in','bet-intro-horse-out','bet-intro-leaving'),3000)})();</script>
+  <style>
+html.show-bet-intro body::before,html.show-bet-intro body::after{content:"";position:fixed;z-index:9999;pointer-events:none;visibility:visible}
+html.show-bet-intro body::before{inset:0;background:#000000;opacity:1;transition:opacity .8s cubic-bezier(.22,.61,.36,1),visibility .8s}
+html.show-bet-intro body::after{width:clamp(68px,10vw,128px);height:clamp(68px,10vw,128px);left:50%;top:50%;transform:translate(-50%,-50%);background:url("assets/bet-mark-light.png") center/contain no-repeat;filter:drop-shadow(0 0 0 rgba(255,255,255,0));opacity:0;transition:opacity .4s cubic-bezier(.22,.61,.36,1),filter .4s ease}
+html.bet-intro-logo-in body::after{opacity:1;filter:drop-shadow(0 0 7px rgba(255,255,255,.62)) drop-shadow(0 0 18px rgba(255,255,255,.34)) drop-shadow(0 0 44px rgba(224,225,221,.16))}
+html.bet-intro-horse-out body::after{opacity:0;filter:drop-shadow(0 0 0 rgba(255,255,255,0))}
+html.bet-intro-leaving body::before,html.bet-intro-leaving body::after{opacity:0;visibility:hidden}
+</style>
+  <meta name="theme-color" content="#0d1b2a">
+  <meta name="description" content="BET — Baracca Engineering Team. Ingegneria in movimento, passione senza limiti.">
+  <title>Sponsor & Partner — BET</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800;900&family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  
+  <link rel="stylesheet" href="styles.css">
+  <script src="script.js" defer></script>
+</head>
+<body data-page="sponsor">
+  <a class="skip-link" href="#main">Vai al contenuto</a>
+  <header class="site-header" id="top">
+    <a class="brand" href="index.html#top" aria-label="B.E.T., vai alla home"><picture class="brand-symbol"><img class="mark-on-dark" src="assets/bet-mark-light.png" alt=""><img class="mark-on-light" src="assets/bet-mark-dark.png" alt=""></picture><span class="brand-text"><span class="brand-mark">B.E.T.</span></span></a>
+    <nav class="main-nav" aria-label="Navigazione principale">
+      <a data-page="home" href="index.html">Home</a><a data-page="chi-siamo" href="chi-siamo.html">Chi siamo</a><a data-page="team" href="team.html">Team</a><a data-page="sponsor" href="sponsor.html">Sponsor</a><a data-page="percorso" href="percorso.html">Percorso</a><a data-page="news" href="news.html">News</a><a data-page="contatti" href="contatti.html">Contatti</a><a data-page="termini" href="termini.html">Note legali</a>
+    </nav>
+    <div class="header-actions"><button class="theme-toggle" type="button" aria-label="Attiva tema chiaro" title="Cambia tema"><span class="theme-icon" aria-hidden="true">☼</span><span class="theme-label">CHIARO</span></button><button class="menu-toggle" type="button" aria-label="Apri il menu" aria-expanded="false"><span></span><span></span></button></div>
+  </header>
+  <main id="main">
+    <section class="section sponsor-section" id="sponsor">
+      <div class="section-kicker"><span>04 / SPONSOR & PARTNER</span><span>INSIEME, VERSO LA PROSSIMA SFIDA</span></div><div class="sponsor-layout"><div><h2>Chi investe<br>nel nostro <em>futuro.</em></h2><p class="lead">Il progetto BET cresce grazie a chi crede nel valore dell'innovazione e della formazione giovanile.</p><p>Sostenere BET significa investire in talento, visibilità e tecnologia, accompagnando un team giovane dalla progettazione alla competizione.</p><a href="contatti.html#contatti" class="button button-dark">Diventa partner <span>↗</span></a></div><div class="benefits"><article><span>01</span><div><h3>Visibilità del brand</h3><p>Il tuo marchio sulla vettura, sulla divisa, sul sito e sui nostri canali.</p></div></article><article><span>02</span><div><h3>Presenza agli eventi</h3><p>Un posto in prima fila durante competizioni e manifestazioni pubbliche.</p></div></article><article><span>03</span><div><h3>Valore condiviso</h3><p>Associa il tuo nome a un progetto educativo ad alto contenuto tecnologico.</p></div></article></div></div>
+      <div class="partner-band">
+        <span class="small-label">PARTNER CHE FANNO CORRERE LE IDEE</span>
+        <p class="partner-intro">Scopri i pacchetti di collaborazione. Passa sul logo per conoscere il partner.</p>
+        <div class="partner-packages">
+          <section class="partner-package" aria-labelledby="package-main">
+            <div class="partner-package-heading"><span class="small-label">PACCHETTO 01</span><h3 id="package-main">Main</h3></div>
+            <div class="partner-logos">
+              <article class="sponsor-card" tabindex="0" aria-label="Sponsor Main: Gentili">
+                <div class="sponsor-logo-frame"><img class="partner-logo-image" src="https://www.gentilisrl.eu/images/2025/03/18/logo-gentili-colori-compresso.png" alt="Logo segnaposto pacchetto Main"></div>
+                <div class="sponsor-card-info"><span>MAIN SPONSOR</span><h4>Gentili S.r.l.</h4><p>Partner tecnico e aziendale principale, specializzato nelle lavorazioni e nei componenti d'officina per lo sviluppo della monoposto.</p></div>
+              </article>
+            </div>
+          </section>
+          <section class="partner-package" aria-labelledby="package-medium">
+            <div class="partner-package-heading"><span class="small-label">PACCHETTO 02</span><h3 id="package-medium">Medium</h3></div>
+            <div class="partner-logos">
+              <article class="sponsor-card" tabindex="0" aria-label="Sponsor Medium: GnuRun">
+                <div class="sponsor-logo-frame"><img class="partner-logo-image" src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTJ8kjNz-pchAShzKakvB2A3toqqotBpKMPip0yIU8PSWtS-adDKvch125A&s=10" alt="Logo segnaposto pacchetto Medium"></div>
+                <div class="sponsor-card-info"><span>PARTNER</span><h4>ANSYS</h4><p>Azienda tecnologica leader mondiale nello sviluppo di software per la simulazione ingegneristica (CAE) che permette di progettare, testare e ottimizzare il comportamento reale dei prodotti attraverso prototipi virtuali in diversi ambiti fisici e industriali.</p></div>
+              </article>
+            </div>
+          </section>
+          <section class="partner-package" aria-labelledby="package-low">
+            <div class="partner-package-heading"><span class="small-label">PACCHETTO 02</span><h3 id="package-low">Low</h3></div>
+            <div class="partner-logos">
+              <article class="sponsor-card" tabindex="0" aria-label="Sponsor Low: Ansys">
+                <div class="sponsor-logo-frame"><img class="partner-logo-image" src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTJ8kjNz-pchAShzKakvB2A3toqqotBpKMPip0yIU8PSWtS-adDKvch125A&s=10" alt="Logo segnaposto pacchetto Low"></div>
+                <div class="sponsor-card-info"><span>PARTNER</span><h4>S. Bertoldino Coop.</h4><p>Realtà agricola e zootecnica, sostiene con un contributo economico il progetto del BET.</p></div>
+              </article>
+            </div>
+          </section>
+         <section class="partner-package" aria-labelledby="package-low">
+            <div class="partner-package-heading"><span class="small-label">PACCHETTO 02</span><h3 id="package-low">Low</h3></div>
+            <div class="partner-logos">
+              <article class="sponsor-card" tabindex="0" aria-label="Sponsor Low: Ansys">
+                <div class="sponsor-logo-frame"><img class="partner-logo-image" src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTJ8kjNz-pchAShzKakvB2A3toqqotBpKMPip0yIU8PSWtS-adDKvch125A&s=10" alt="Logo segnaposto pacchetto Low"></div>
+                <div class="sponsor-card-info"><span>PARTNER</span><h4>Renner Italia</h4><p>Azienda chimica, specializzata nella formulazione, produzione e commercializzazione di vernici per il legno.</p></div>
+              </article>
+            </div>
+          </section> 
+        </div>
+        <p class="partner-placeholder-note">I loghi sono segnaposto: sostituisci immagine, nome e descrizione con i dati dei partner reali.</p>
+      </div>
+    </section>
+  </main>
+  <footer class="site-footer"><div class="footer-top"><a class="footer-sponsor-logo" href="#top" aria-label="STEM Racing Italy"><img class="stem-racing-footer-logo" src="assets/stem-racing-italy-logo.png" alt="STEM Racing Italy"></a><nav aria-label="Navigazione footer"><a href="index.html#progetto">Il progetto</a><a href="sponsor.html#sponsor">Gli sponsor</a><a href="contatti.html#contatti">Contattaci</a><a href="percorso.html#percorso">Il percorso</a><a href="termini.html#note-legali">Note legali</a></nav><div class="footer-contact"><a href="mailto:info@bet-racing.it">INFO@BET-RACING.IT ↗</a><div class="social-icons" aria-label="Canali social"><span><img src="assets/social-instagram.svg" alt="Instagram" title="Instagram"></span><span><img src="assets/social-linkedin.svg" alt="LinkedIn" title="LinkedIn"></span><span><img src="assets/social-tiktok.svg" alt="TikTok" title="TikTok"></span></div><span>CANALI SOCIAL BET</span></div></div><div class="footer-bottom"><span>© 2026 BET RACING TEAM. TUTTI I DIRITTI RISERVATI.</span><a href="#top">TORNA SU ↑</a><span>DESIGN & ENGINEERING / BET</span></div></footer>
+</body>
+</html>
