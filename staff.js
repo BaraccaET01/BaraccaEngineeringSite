@@ -12,6 +12,7 @@
   let currentUser = null;
   let currentProfile = null;
   let editingAccountId = null;
+  let editingArticleId = null;
 
   const setStatus = (element, message = '', success = false) => {
     element.textContent = message;
@@ -33,6 +34,18 @@
     dashboard.hidden = true;
     setStatus(loginStatus, message, success);
   };
+  const hasConfig = config.url && !config.url.includes('YOUR-PROJECT') &&
+    config.publishableKey && !config.publishableKey.includes('REPLACE_WITH');
+  if (!hasConfig || !window.supabase?.createClient) {
+    configNote.hidden = false;
+    setStatus(loginStatus, !hasConfig ? 'Configura prima il progetto Supabase.' : 'Client Supabase non caricato: controlla la connessione e ricarica la pagina.');
+    loginForm.querySelector('button').disabled = true;
+    return;
+  }
+  supabaseClient = window.supabase.createClient(config.url, config.publishableKey, {
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+  });
+
   const checkActiveProfile = async (user) => {
     const { data: profile, error } = await supabaseClient
       .from('staff_profiles').select('id, full_name, role, active').eq('id', user.id).maybeSingle();
@@ -72,7 +85,22 @@
     state.className = 'publish-state';
     state.textContent = article.published ? 'PUBBLICATO' : 'BOZZA';
     meta.append(date, state);
-    row.append(copy, meta);
+    const actions = document.createElement('div');
+    actions.className = 'row-actions';
+    if (currentProfile?.role === 'admin' || article.author_id === currentUser?.id) {
+      const edit = document.createElement('button');
+      edit.type = 'button';
+      edit.className = 'ghost-button';
+      edit.textContent = 'Modifica';
+      edit.addEventListener('click', () => beginArticleEdit(article));
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'ghost-button danger-button';
+      remove.textContent = 'Elimina';
+      remove.addEventListener('click', () => deleteArticle(article));
+      actions.append(edit, remove);
+    }
+    row.append(copy, meta, actions);
     return row;
   };
 
@@ -80,7 +108,7 @@
     const list = document.querySelector('#article-list');
     list.replaceChildren();
     const { data, error } = await supabaseClient.from('articles')
-      .select('id, title, summary, category, created_at, published')
+      .select('id, slug, title, summary, body, category, image_url, created_at, published, author_id')
       .order('created_at', { ascending: false }).limit(100);
     if (error) {
       list.textContent = 'Non riesco a caricare gli articoli: ' + error.message;
@@ -93,11 +121,56 @@
     data.forEach((article) => list.append(makeArticleRow(article)));
   };
 
+  const resetArticleForm = () => {
+    editingArticleId = null;
+    const form = document.querySelector('#article-form');
+    form.reset();
+    form.elements.created_at.value = today();
+    form.elements.category.value = 'BET / NEWS';
+    form.elements.published.checked = true;
+    document.querySelector('#article-heading').textContent = 'Nuovo articolo';
+    document.querySelector('#article-submit').innerHTML = 'Pubblica articolo <span aria-hidden="true">↗</span>';
+    document.querySelector('#cancel-article-edit').hidden = true;
+  };
+
+  const beginArticleEdit = (article) => {
+    editingArticleId = article.id;
+    const form = document.querySelector('#article-form');
+    form.elements.title.value = article.title || '';
+    form.elements.created_at.value = article.created_at || today();
+    form.elements.category.value = article.category || 'BET / NEWS';
+    form.elements.image_url.value = article.image_url || '';
+    form.elements.summary.value = article.summary || '';
+    form.elements.body.value = article.body || '';
+    form.elements.published.checked = article.published === true;
+    document.querySelector('#article-heading').textContent = 'Modifica articolo';
+    document.querySelector('#article-submit').innerHTML = 'Salva modifiche <span aria-hidden="true">↗</span>';
+    document.querySelector('#cancel-article-edit').hidden = false;
+    form.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
+
+  const deleteArticle = async (article) => {
+    if (!window.confirm('Eliminare l’articolo «' + article.title + '»? L’operazione non si può annullare.')) return;
+    setStatus(globalStatus, 'Elimino l’articolo...');
+    const { error } = await supabaseClient.from('articles').delete().eq('id', article.id);
+    if (error) {
+      setStatus(globalStatus, 'Articolo non eliminato: ' + error.message);
+      return;
+    }
+    if (editingArticleId === article.id) resetArticleForm();
+    setStatus(globalStatus, 'Articolo eliminato.', true);
+    await loadArticles();
+  };
+
   const slugify = (value) => value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 70) || 'articolo';
 
   loginForm.addEventListener('submit', async (event) => {
     event.preventDefault();
+    if (!supabaseClient) {
+      setStatus(loginStatus, 'Connessione a Supabase non pronta. Ricarica la pagina e riprova.');
+      return;
+    }
     setStatus(loginStatus, 'Verifica accesso...');
     const values = new FormData(loginForm);
     const { data, error } = await supabaseClient.auth.signInWithPassword({
@@ -136,20 +209,22 @@
     const submit = form.querySelector('[type="submit"]');
     submit.disabled = true;
     setStatus(globalStatus, 'Salvo l’articolo...');
-    const { error } = await supabaseClient.from('articles').insert(article);
+    const { author_id: _authorId, ...articleFields } = article;
+    const result = editingArticleId
+      ? await supabaseClient.from('articles').update(articleFields).eq('id', editingArticleId)
+      : await supabaseClient.from('articles').insert(article);
     submit.disabled = false;
-    if (error) {
-      setStatus(globalStatus, 'Articolo non salvato: ' + error.message);
+    if (result.error) {
+      setStatus(globalStatus, 'Articolo non salvato: ' + result.error.message);
       return;
     }
-    form.reset();
-    form.elements.created_at.value = today();
-    form.elements.category.value = 'BET / NEWS';
-    form.elements.published.checked = true;
-    setStatus(globalStatus, 'Articolo salvato. Le pagine News e Home si aggiornano dal database.', true);
+    const wasEditing = Boolean(editingArticleId);
+    resetArticleForm();
+    setStatus(globalStatus, wasEditing ? 'Articolo aggiornato.' : 'Articolo salvato. Le pagine News e Home si aggiornano dal database.', true);
     await loadArticles();
   });
   document.querySelector('#refresh-articles').addEventListener('click', loadArticles);
+  document.querySelector('#cancel-article-edit').addEventListener('click', resetArticleForm);
 
   const callAdminFunction = async (payload) => {
     const { data, error } = await supabaseClient.functions.invoke('admin-users', { body: payload });
@@ -273,18 +348,6 @@
     }
   });
 
-  const hasConfig = config.url && !config.url.includes('YOUR-PROJECT') &&
-    config.publishableKey && !config.publishableKey.includes('REPLACE_WITH');
-  if (!hasConfig || !window.supabase?.createClient) {
-    configNote.hidden = false;
-    setStatus(loginStatus, !hasConfig ? 'Configura prima il progetto Supabase.' : 'Impossibile caricare il client Supabase.');
-    loginForm.querySelector('button').disabled = true;
-    return;
-  }
-
-  supabaseClient = window.supabase.createClient(config.url, config.publishableKey, {
-    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
-  });
   document.querySelector('#logout-button').addEventListener('click', async () => {
     await supabaseClient.auth.signOut();
     setLoggedOut('Sei uscito dall’area staff.');
