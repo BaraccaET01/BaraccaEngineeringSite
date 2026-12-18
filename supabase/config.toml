@@ -1,0 +1,4 @@
+[functions.admin-users]
+# This function validates the caller's access token itself before doing any
+# privileged operation. Keep the validation in index.ts when verify_jwt=false.
+verify_jwt = false

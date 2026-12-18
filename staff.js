@@ -1,0 +1,304 @@
+(() => {
+  const config = window.BET_SUPABASE_CONFIG || {};
+  const loginPanel = document.querySelector('#login-panel');
+  const dashboard = document.querySelector('#dashboard');
+  const loginForm = document.querySelector('#login-form');
+  const loginStatus = document.querySelector('#login-status');
+  const configNote = document.querySelector('#config-note');
+  const globalStatus = document.querySelector('#global-status');
+  const adminPanel = document.querySelector('#admin-panel');
+  const accountForm = document.querySelector('#account-form');
+  let supabaseClient = null;
+  let currentUser = null;
+  let currentProfile = null;
+  let editingAccountId = null;
+
+  const setStatus = (element, message = '', success = false) => {
+    element.textContent = message;
+    element.classList.toggle('success', success);
+  };
+  const today = () => {
+    const now = new Date();
+    return [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-');
+  };
+  const formatDate = (value) => {
+    if (!value) return '';
+    const date = new Date(value + 'T12:00:00');
+    return new Intl.DateTimeFormat('it-IT', { day: '2-digit', month: 'short', year: 'numeric' }).format(date).replace('.', '').toUpperCase();
+  };
+  const setLoggedOut = (message = '', success = false) => {
+    currentUser = null;
+    currentProfile = null;
+    loginPanel.hidden = false;
+    dashboard.hidden = true;
+    setStatus(loginStatus, message, success);
+  };
+  const checkActiveProfile = async (user) => {
+    const { data: profile, error } = await supabaseClient
+      .from('staff_profiles').select('id, full_name, role, active').eq('id', user.id).maybeSingle();
+    if (error || !profile || !profile.active) {
+      await supabaseClient.auth.signOut();
+      setLoggedOut('Questo account non è abilitato all’area staff. Contatta l’amministratore BET.');
+      return;
+    }
+    currentUser = user;
+    currentProfile = profile;
+    loginPanel.hidden = true;
+    dashboard.hidden = false;
+    document.querySelector('#staff-name').textContent = profile.full_name || user.email || 'staff';
+    document.querySelector('#role-pill').textContent = profile.role === 'admin' ? 'ADMIN' : 'STAFF';
+    adminPanel.hidden = profile.role !== 'admin';
+    document.querySelector('#article-form [name="created_at"]').value = today();
+    setStatus(globalStatus, '');
+    await loadArticles();
+    if (profile.role === 'admin') await loadAccounts();
+  };
+
+  const makeArticleRow = (article) => {
+    const row = document.createElement('article');
+    row.className = 'article-row';
+    const copy = document.createElement('div');
+    copy.className = 'row-copy';
+    const title = document.createElement('h3');
+    title.textContent = article.title;
+    const summary = document.createElement('p');
+    summary.textContent = article.summary || '';
+    copy.append(title, summary);
+    const meta = document.createElement('div');
+    meta.className = 'row-meta';
+    const date = document.createElement('time');
+    date.textContent = formatDate(article.created_at);
+    const state = document.createElement('span');
+    state.className = 'publish-state';
+    state.textContent = article.published ? 'PUBBLICATO' : 'BOZZA';
+    meta.append(date, state);
+    row.append(copy, meta);
+    return row;
+  };
+
+  const loadArticles = async () => {
+    const list = document.querySelector('#article-list');
+    list.replaceChildren();
+    const { data, error } = await supabaseClient.from('articles')
+      .select('id, title, summary, category, created_at, published')
+      .order('created_at', { ascending: false }).limit(100);
+    if (error) {
+      list.textContent = 'Non riesco a caricare gli articoli: ' + error.message;
+      return;
+    }
+    if (!data.length) {
+      list.textContent = 'Non ci sono ancora articoli salvati nel database.';
+      return;
+    }
+    data.forEach((article) => list.append(makeArticleRow(article)));
+  };
+
+  const slugify = (value) => value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 70) || 'articolo';
+
+  loginForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    setStatus(loginStatus, 'Verifica accesso...');
+    const values = new FormData(loginForm);
+    const { data, error } = await supabaseClient.auth.signInWithPassword({
+      email: String(values.get('email')).trim(),
+      password: String(values.get('password')),
+    });
+    if (error) {
+      setStatus(loginStatus, 'Accesso non riuscito. Controlla email e password.');
+      return;
+    }
+    await checkActiveProfile(data.user);
+  });
+
+  document.querySelector('#article-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!currentUser) return;
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    const imageUrl = String(values.get('image_url') || '').trim();
+    if (imageUrl && !/^https?:\/\//i.test(imageUrl)) {
+      setStatus(globalStatus, 'Il link immagine deve iniziare con https:// o http://.');
+      return;
+    }
+    const title = String(values.get('title')).trim();
+    const article = {
+      slug: slugify(title) + '-' + Date.now().toString(36),
+      title,
+      summary: String(values.get('summary')).trim(),
+      body: String(values.get('body')).trim(),
+      category: String(values.get('category')).trim() || 'BET / NEWS',
+      image_url: imageUrl || null,
+      created_at: String(values.get('created_at')),
+      published: values.get('published') === 'on',
+      author_id: currentUser.id,
+    };
+    const submit = form.querySelector('[type="submit"]');
+    submit.disabled = true;
+    setStatus(globalStatus, 'Salvo l’articolo...');
+    const { error } = await supabaseClient.from('articles').insert(article);
+    submit.disabled = false;
+    if (error) {
+      setStatus(globalStatus, 'Articolo non salvato: ' + error.message);
+      return;
+    }
+    form.reset();
+    form.elements.created_at.value = today();
+    form.elements.category.value = 'BET / NEWS';
+    form.elements.published.checked = true;
+    setStatus(globalStatus, 'Articolo salvato. Le pagine News e Home si aggiornano dal database.', true);
+    await loadArticles();
+  });
+  document.querySelector('#refresh-articles').addEventListener('click', loadArticles);
+
+  const callAdminFunction = async (payload) => {
+    const { data, error } = await supabaseClient.functions.invoke('admin-users', { body: payload });
+    if (error) throw new Error(data?.error || error.message || 'Funzione admin non raggiungibile.');
+    if (data?.error) throw new Error(data.error);
+    return data;
+  };
+
+  const renderAccount = (account) => {
+    const row = document.createElement('article');
+    row.className = 'account-row';
+    const copy = document.createElement('div');
+    copy.className = 'row-copy';
+    const name = document.createElement('h3');
+    name.textContent = account.full_name || account.email;
+    const role = document.createElement('span');
+    role.className = 'role-tag';
+    role.textContent = String(account.role || 'staff').toUpperCase();
+    name.append(role);
+    const email = document.createElement('p');
+    email.textContent = account.email;
+    const status = document.createElement('small');
+    const dot = document.createElement('span');
+    dot.className = 'active-dot' + (account.active ? '' : ' off');
+    status.append(dot, document.createTextNode(account.active ? 'ATTIVO' : 'DISATTIVATO'));
+    copy.append(name, email, status);
+    const edit = document.createElement('button');
+    edit.type = 'button';
+    edit.className = 'ghost-button';
+    edit.textContent = 'Modifica';
+    edit.addEventListener('click', () => beginAccountEdit(account));
+    row.append(copy, edit);
+    return row;
+  };
+
+  const loadAccounts = async () => {
+    const list = document.querySelector('#account-list');
+    list.replaceChildren();
+    try {
+      const { accounts } = await callAdminFunction({ action: 'list' });
+      if (!accounts?.length) {
+        list.textContent = 'Nessun account trovato.';
+        return;
+      }
+      accounts.sort((a, b) => String(a.full_name || a.email).localeCompare(String(b.full_name || b.email), 'it'));
+      accounts.forEach((account) => list.append(renderAccount(account)));
+    } catch (error) {
+      list.textContent = 'Impossibile caricare gli account: ' + error.message;
+    }
+  };
+
+  const resetAccountForm = () => {
+    editingAccountId = null;
+    accountForm.reset();
+    accountForm.elements.role.value = 'staff';
+    accountForm.elements.password.required = true;
+    document.querySelector('#password-label').firstChild.textContent = 'Password iniziale';
+    document.querySelector('#active-label').hidden = true;
+    document.querySelector('#account-form-heading').textContent = 'Crea un account';
+    document.querySelector('#account-submit').innerHTML = 'Crea account <span aria-hidden="true">↗</span>';
+    document.querySelector('#cancel-account-edit').hidden = true;
+  };
+
+  const beginAccountEdit = (account) => {
+    editingAccountId = account.id;
+    accountForm.elements.full_name.value = account.full_name || '';
+    accountForm.elements.email.value = account.email || '';
+    accountForm.elements.password.value = '';
+    accountForm.elements.password.required = false;
+    accountForm.elements.role.value = account.role || 'staff';
+    accountForm.elements.active.checked = account.active === true;
+    document.querySelector('#password-label').firstChild.textContent = 'Nuova password (facoltativa)';
+    document.querySelector('#active-label').hidden = false;
+    document.querySelector('#account-form-heading').textContent = 'Modifica account';
+    document.querySelector('#account-submit').innerHTML = 'Salva modifiche <span aria-hidden="true">↗</span>';
+    document.querySelector('#cancel-account-edit').hidden = false;
+    accountForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
+
+  document.querySelector('#cancel-account-edit').addEventListener('click', resetAccountForm);
+  document.querySelector('#refresh-accounts').addEventListener('click', loadAccounts);
+  accountForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (currentProfile?.role !== 'admin') return;
+    const values = new FormData(accountForm);
+    const payload = {
+      action: editingAccountId ? 'update' : 'create',
+      id: editingAccountId,
+      full_name: String(values.get('full_name')).trim(),
+      email: String(values.get('email')).trim(),
+      password: String(values.get('password') || ''),
+      role: String(values.get('role')),
+      active: values.get('active') === 'on',
+    };
+    const submit = document.querySelector('#account-submit');
+    submit.disabled = true;
+    setStatus(globalStatus, editingAccountId ? 'Aggiorno l’account...' : 'Creo l’account...');
+    try {
+      const wasEditing = Boolean(editingAccountId);
+      await callAdminFunction(payload);
+      const wasEditingSelf = editingAccountId === currentUser.id;
+      resetAccountForm();
+      setStatus(globalStatus, wasEditing ? 'Account aggiornato.' : 'Account creato e pronto per l’accesso.', true);
+      await loadAccounts();
+      if (wasEditingSelf) {
+        const { data: profile } = await supabaseClient.from('staff_profiles').select('id, full_name, role, active').eq('id', currentUser.id).maybeSingle();
+        if (!profile?.active) {
+          await supabaseClient.auth.signOut();
+          setLoggedOut('Il tuo account admin è stato disattivato.');
+          return;
+        }
+        currentProfile = profile;
+        adminPanel.hidden = profile.role !== 'admin';
+        document.querySelector('#role-pill').textContent = profile.role === 'admin' ? 'ADMIN' : 'STAFF';
+        document.querySelector('#staff-name').textContent = profile.full_name || currentUser.email;
+      }
+    } catch (error) {
+      setStatus(globalStatus, error.message);
+    } finally {
+      submit.disabled = false;
+    }
+  });
+
+  const hasConfig = config.url && !config.url.includes('YOUR-PROJECT') &&
+    config.publishableKey && !config.publishableKey.includes('REPLACE_WITH');
+  if (!hasConfig || !window.supabase?.createClient) {
+    configNote.hidden = false;
+    setStatus(loginStatus, !hasConfig ? 'Configura prima il progetto Supabase.' : 'Impossibile caricare il client Supabase.');
+    loginForm.querySelector('button').disabled = true;
+    return;
+  }
+
+  supabaseClient = window.supabase.createClient(config.url, config.publishableKey, {
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+  });
+  document.querySelector('#logout-button').addEventListener('click', async () => {
+    await supabaseClient.auth.signOut();
+    setLoggedOut('Sei uscito dall’area staff.');
+  }, { once: true });
+  supabaseClient.auth.onAuthStateChange((event, session) => {
+    if (event === 'SIGNED_OUT' || !session) {
+      setLoggedOut();
+    } else if (event === 'SIGNED_IN') {
+      window.setTimeout(() => {
+        if (dashboard.hidden) checkActiveProfile(session.user);
+      }, 0);
+    }
+  });
+  supabaseClient.auth.getSession().then(({ data }) => {
+    if (data.session) checkActiveProfile(data.session.user);
+  });
+})();

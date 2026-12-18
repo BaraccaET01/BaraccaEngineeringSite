@@ -1,0 +1,339 @@
+(() => {
+  // Gli articoli si scrivono nei blocchi .news-entry dell'HTML, sia in index.html sia in news.html.
+  const NEWS_ARTICLES = Array.from(document.querySelectorAll('.news-source .news-entry')).map((entry) => ({
+    id: entry.dataset.id || '',
+    title: entry.querySelector('[data-title]')?.textContent.trim() || '',
+    summary: entry.querySelector('[data-summary]')?.textContent.trim() || '',
+    createdAt: entry.dataset.date || '',
+    category: entry.dataset.category || '',
+    imageUrl: entry.dataset.image || '',
+    visual: entry.dataset.visual || 'car',
+    body: Array.from(entry.querySelectorAll('[data-body] p')).map((paragraph) => paragraph.textContent.trim())
+  }));
+
+  const BET_HISTORY = [
+    {
+      id: 'stem-racing-2025-2026',
+      year: 'A.S. 2025/2026',
+      type: 'RISULTATO',
+      title: '5° posto nella classifica generale',
+      event: 'Competizione STEM Racing',
+      result: 'Premio per la Miglior Ingegneria del Veicolo, assegnato dai giudici per la qualità della progettazione, la gestione dei pesi e lo sviluppo del pacchetto aerodinamico.'
+    }
+  ];
+
+  const body = document.body;
+  const themeButton = document.querySelector('.theme-toggle');
+  const themeIcon = document.querySelector('.theme-icon');
+  const themeLabel = document.querySelector('.theme-label');
+  const themeMeta = document.querySelector('meta[name="theme-color"]');
+  const media = window.matchMedia('(prefers-color-scheme: light)');
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  const applyTheme = (theme, animate = false) => {
+    const light = theme === 'light';
+    body.classList.toggle('light', light);
+    themeButton.setAttribute('aria-label', light ? 'Attiva tema scuro' : 'Attiva tema chiaro');
+    themeIcon.textContent = light ? '◐' : '☼';
+    themeLabel.textContent = light ? 'SCURO' : 'CHIARO';
+    themeMeta.content = light ? '#e0e1dd' : '#0d1b2a';
+    if (animate) {
+      body.classList.remove('theme-switching');
+      void body.offsetWidth;
+      body.classList.add('theme-switching');
+      window.setTimeout(() => body.classList.remove('theme-switching'), 950);
+    }
+  };
+  const savedTheme = localStorage.getItem('bet-theme');
+  applyTheme(savedTheme || (media.matches ? 'light' : 'dark'));
+  themeButton.addEventListener('click', () => {
+    const theme = body.classList.contains('light') ? 'dark' : 'light';
+    localStorage.setItem('bet-theme', theme);
+    applyTheme(theme, true);
+  });
+  media.addEventListener('change', (event) => {
+    if (!localStorage.getItem('bet-theme')) applyTheme(event.matches ? 'light' : 'dark');
+  });
+
+  const menuButton = document.querySelector('.menu-toggle');
+  const nav = document.querySelector('.main-nav');
+  nav.querySelectorAll('[data-page]').forEach((link) => {
+    if (link.dataset.page === body.dataset.page) link.setAttribute('aria-current', 'page');
+  });
+  menuButton.addEventListener('click', () => {
+    const open = menuButton.getAttribute('aria-expanded') !== 'true';
+    menuButton.setAttribute('aria-expanded', String(open));
+    menuButton.setAttribute('aria-label', open ? 'Chiudi il menu' : 'Apri il menu');
+    nav.classList.toggle('is-open', open);
+  });
+  nav.querySelectorAll('a').forEach((link) => link.addEventListener('click', () => {
+    nav.classList.remove('is-open');
+    menuButton.setAttribute('aria-expanded', 'false');
+  }));
+
+  const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (char) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  })[char]);
+  const dateValue = (date) => Date.parse(date + 'T12:00:00Z');
+  const dateLabel = (date) => new Intl.DateTimeFormat('it-IT', {
+    day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC'
+  }).format(new Date(dateValue(date))).replace('.', '').toUpperCase();
+  const historyGrid = document.querySelector('.achievement-grid');
+  if (historyGrid && BET_HISTORY.length) {
+    const history = BET_HISTORY
+      .filter((item) => item.id && item.year && item.type && item.title)
+      .sort((a, b) => Number((String(b.year).match(/\d{4}/) || ['0'])[0]) - Number((String(a.year).match(/\d{4}/) || ['0'])[0]));
+    historyGrid.innerHTML = history.map((item) => {
+      const cover = item.imageUrl
+        ? '<img src="' + escapeHtml(item.imageUrl) + '" alt="" loading="lazy">'
+        : '<span class="achievement-cover-mark">BET</span>';
+      return '<article class="achievement-card"><div class="achievement-cover">' + cover + '</div><div class="achievement-card-copy"><span class="achievement-type">' + escapeHtml(item.type) + ' / ' + escapeHtml(item.year) + '</span><h4>' + escapeHtml(item.title) + '</h4><p>' + escapeHtml(item.event || '') + '</p><b>' + escapeHtml(item.result || '') + '</b></div></article>';
+    }).join('');
+  }
+  const sortNews = (articles) => articles
+    .filter((item) => item.id && item.title && item.createdAt && Number.isFinite(dateValue(item.createdAt)))
+    .sort((a, b) => dateValue(b.createdAt) - dateValue(a.createdAt));
+  let sortedNews = sortNews(NEWS_ARTICLES);
+  const visualMarkup = (visual) => {
+    if (visual === 'partner') return '<div class="news-graphic partner-graphic"><b>BET</b><span>×</span><b>+</b></div>';
+    if (visual === 'airflow') return '<div class="news-graphic airflow"><span></span><span></span><span></span><b>CFD</b></div>';
+    return '<div class="news-graphic car-graphic"><span>BET</span><i></i></div>';
+  };
+  const articleCard = (item, index) => {
+    const cover = item.imageUrl
+      ? '<img class="article-cover" src="' + escapeHtml(item.imageUrl) + '" alt="" loading="lazy">'
+      : visualMarkup(item.visual);
+    const visualClass = ['news-image-one', 'news-image-two', 'news-image-three'][index % 3];
+    return '<article class="news-card"><button class="news-image ' + visualClass + '" type="button" data-article-id="' + escapeHtml(item.id) + '" aria-label="Leggi: ' + escapeHtml(item.title) + '"><span class="news-category">' + escapeHtml(item.category || 'BET / NEWS') + '</span>' + cover + '<span class="news-open" aria-hidden="true">↗</span></button><div class="news-meta"><span>AGGIORNAMENTO TEAM</span><time datetime="' + escapeHtml(item.createdAt) + '">' + dateLabel(item.createdAt) + '</time></div><h3><button class="article-title" type="button" data-article-id="' + escapeHtml(item.id) + '">' + escapeHtml(item.title) + '</button></h3><p>' + escapeHtml(item.summary || '') + '</p></article>';
+  };
+  const renderNewsGrids = () => document.querySelectorAll('.news-grid').forEach((grid) => {
+    const items = body.dataset.page === 'news' ? sortedNews : sortedNews.slice(0, 3);
+    grid.innerHTML = items.map(articleCard).join('');
+    if (!items.length) grid.innerHTML = '<p class="news-empty">Nuovi aggiornamenti dal garage arriveranno presto.</p>';
+  });
+  renderNewsGrids();
+  const liveNewsConfig = window.BET_SUPABASE_CONFIG || {};
+  const liveNewsConfigured = Boolean(liveNewsConfig.url && !liveNewsConfig.url.includes('YOUR-PROJECT') && liveNewsConfig.publishableKey && !liveNewsConfig.publishableKey.includes('REPLACE_WITH'));
+  if (body.dataset.page === 'home' && location.protocol !== 'file:' && !liveNewsConfigured) {
+    fetch('news.html', { cache: 'no-store' }).then((response) => {
+      if (!response.ok) throw new Error('Archivio News non disponibile');
+      return response.text();
+    }).then((html) => new DOMParser().parseFromString(html, 'text/html'))
+      .then((newsDocument) => {
+        const latest = Array.from(newsDocument.querySelectorAll('.news-source .news-entry')).map((entry) => ({
+          id: entry.dataset.id || '',
+          title: entry.querySelector('[data-title]')?.textContent.trim() || '',
+          summary: entry.querySelector('[data-summary]')?.textContent.trim() || '',
+          createdAt: entry.dataset.date || '',
+          category: entry.dataset.category || '',
+          imageUrl: entry.dataset.image || '',
+          visual: entry.dataset.visual || 'car',
+          body: Array.from(entry.querySelectorAll('[data-body] p')).map((paragraph) => paragraph.textContent.trim())
+        }));
+        if (latest.length) {
+          sortedNews = sortNews(latest);
+          renderNewsGrids();
+        }
+      }).catch(() => {});
+  }
+
+  if (liveNewsConfigured && window.supabase?.createClient) {
+    const publicNewsClient = window.supabase.createClient(liveNewsConfig.url, liveNewsConfig.publishableKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    publicNewsClient.from('articles').select('id, slug, title, summary, body, category, image_url, created_at, published')
+      .eq('published', true).order('created_at', { ascending: false }).limit(100)
+      .then(({ data, error }) => {
+        if (error || !data?.length) return;
+        const liveArticles = data.map((item) => ({
+          id: item.id,
+          title: item.title,
+          summary: item.summary || '',
+          createdAt: item.created_at,
+          category: item.category || 'BET / NEWS',
+          imageUrl: item.image_url || '',
+          visual: 'car',
+          body: String(item.body || '').split(/\n\s*\n/).map((part) => part.trim()).filter(Boolean),
+        }));
+        sortedNews = sortNews(liveArticles);
+        renderNewsGrids();
+      }).catch(() => {});
+    publicNewsClient.channel('bet-published-news')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'articles' }, async () => {
+        const { data, error } = await publicNewsClient.from('articles')
+          .select('id, slug, title, summary, body, category, image_url, created_at, published')
+          .eq('published', true).order('created_at', { ascending: false }).limit(100);
+        if (error || !data?.length) return;
+        sortedNews = sortNews(data.map((item) => ({
+          id: item.id,
+          title: item.title,
+          summary: item.summary || '',
+          createdAt: item.created_at,
+          category: item.category || 'BET / NEWS',
+          imageUrl: item.image_url || '',
+          visual: 'car',
+          body: String(item.body || '').split(/\n\s*\n/).map((part) => part.trim()).filter(Boolean),
+        })));
+        renderNewsGrids();
+      }).subscribe();
+  }
+
+  const newsDialog = document.createElement('dialog');
+  newsDialog.className = 'article-dialog';
+  newsDialog.setAttribute('aria-labelledby', 'article-dialog-title');
+  newsDialog.innerHTML = '<div class="article-dialog-inner"><button class="dialog-close" type="button" aria-label="Chiudi articolo">×</button><div class="dialog-cover"></div><div class="dialog-copy"><p class="eyebrow dialog-category"></p><time class="dialog-date"></time><h2 id="article-dialog-title"></h2><p class="dialog-summary"></p><div class="dialog-body"></div></div></div>';
+  document.body.append(newsDialog);
+  document.querySelectorAll('.news-grid').forEach((grid) => grid.addEventListener('click', (event) => {
+    const trigger = event.target.closest('[data-article-id]');
+    if (!trigger) return;
+    const item = sortedNews.find((entry) => entry.id === trigger.dataset.articleId);
+    if (!item) return;
+    newsDialog.querySelector('.dialog-category').textContent = item.category || 'BET / NEWS';
+    newsDialog.querySelector('.dialog-date').textContent = dateLabel(item.createdAt);
+    newsDialog.querySelector('#article-dialog-title').textContent = item.title;
+    newsDialog.querySelector('.dialog-summary').textContent = item.summary || '';
+    const cover = newsDialog.querySelector('.dialog-cover');
+    cover.replaceChildren();
+    if (item.imageUrl) {
+      const image = new Image();
+      image.src = item.imageUrl;
+      image.alt = '';
+      cover.append(image);
+      cover.hidden = false;
+    } else {
+      cover.hidden = true;
+    }
+    const paragraphs = Array.isArray(item.body) ? item.body : [item.body || ''];
+    const story = newsDialog.querySelector('.dialog-body');
+    story.replaceChildren(...paragraphs.filter(Boolean).map((paragraph) => {
+      const element = document.createElement('p');
+      element.textContent = paragraph;
+      return element;
+    }));
+    newsDialog.showModal();
+  }));
+  newsDialog.querySelector('.dialog-close').addEventListener('click', () => newsDialog.close());
+  newsDialog.addEventListener('click', (event) => {
+    if (event.target === newsDialog) newsDialog.close();
+  });
+
+  const revealObserver = new IntersectionObserver((entries) => entries.forEach((entry) => {
+    if (entry.isIntersecting) {
+      entry.target.classList.add('is-visible');
+      revealObserver.unobserve(entry.target);
+    }
+  }), { threshold: 0.12 });
+  document.querySelectorAll('.value-card,.about-heading,.about-columns,.team-card,.team-note,.benefits article,.news-card,.legal-grid article').forEach((element) => {
+    element.classList.add('reveal');
+    revealObserver.observe(element);
+  });
+
+  const timeline = document.querySelector('.timeline');
+  const timelineItems = [...document.querySelectorAll('.timeline-item')];
+  const trackSvg = timeline?.querySelector('.timeline-race-track');
+  const trackBase = trackSvg?.querySelector('.timeline-road-base');
+  const trackCenter = trackSvg?.querySelector('.timeline-road-center');
+  const trackProgress = trackSvg?.querySelector('.timeline-road-progress');
+  const trackCar = trackSvg?.querySelector('.timeline-f1-car');
+  let timelineTrackLength = 0;
+  const drawTimelineTrack = () => {
+    if (!timeline || !trackSvg || !timelineItems.length) return;
+    const bounds = trackSvg.getBoundingClientRect();
+    const width = Math.max(1, bounds.width);
+    const height = Math.max(1, bounds.height);
+    trackSvg.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
+    const points = timelineItems.map((item) => {
+      const box = item.querySelector('.timeline-index').getBoundingClientRect();
+      return { x: box.left + box.width / 2 - bounds.left, y: box.top + box.height / 2 - bounds.top };
+    });
+    let path = 'M ' + points[0].x + ' ' + points[0].y;
+    const bend = Math.min(62, Math.max(18, width * 0.07));
+    for (let i = 0; i < points.length - 1; i += 1) {
+      const from = points[i];
+      const to = points[i + 1];
+      const side = i % 2 === 0 ? 1 : -1;
+      const offset = side * bend;
+      const deltaY = to.y - from.y;
+      path += ' C ' + (from.x + offset) + ' ' + (from.y + deltaY * 0.34) + ', ' + (to.x + offset) + ' ' + (to.y - deltaY * 0.34) + ', ' + to.x + ' ' + to.y;
+    }
+    [trackBase, trackCenter, trackProgress].forEach((stroke) => stroke?.setAttribute('d', path));
+    timelineTrackLength = trackBase?.getTotalLength() || 0;
+    if (trackProgress && timelineTrackLength) {
+      trackProgress.style.strokeDasharray = String(timelineTrackLength);
+      trackProgress.style.strokeDashoffset = String(timelineTrackLength);
+    }
+  };
+  const tapeSection = document.querySelector('.manifesto');
+  const tape = document.querySelector('.manifesto-lines');
+  const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+  const updateScrollEffects = () => {
+    const view = window.innerHeight;
+    const hero = document.querySelector('.hero');
+    const heroVisual = document.querySelector('.car-stage');
+    if (hero && heroVisual) {
+      const heroRect = hero.getBoundingClientRect();
+      const pinnedHero = hero.querySelector('.hero-pinned');
+      const scrollRunway = Math.max(1, hero.offsetHeight - (pinnedHero ? pinnedHero.offsetHeight : 0));
+      const progress = reducedMotion.matches ? 0 : clamp((78 - heroRect.top) / scrollRunway, 0, 1);
+      const racecar = hero.querySelector('.racecar');
+      const exploded = Math.sin(progress * Math.PI);
+      heroVisual.style.transform = 'translateY(' + (progress * 14) + 'px)';
+      if (racecar) {
+        racecar.style.setProperty('--spin', (progress * 360) + 'deg');
+        [
+          ['.car-wheels', 0, -34], ['.car-chassis', 0, 20], ['.car-aero', -30, -10],
+          ['.car-cockpit', 0, -30], ['.car-wingplates', 0, -52], ['.car-wings', 42, 14],
+          ['.car-diffuser', 0, 40]
+        ].forEach(([selector, dx, dy]) => {
+          hero.querySelectorAll(selector).forEach((part) => {
+            part.style.transform = 'translate(' + (dx * exploded) + 'px,' + (dy * exploded) + 'px)';
+          });
+        });
+      }
+    }
+    if (tapeSection && tape) {
+      const rect = tapeSection.getBoundingClientRect();
+      const progress = reducedMotion.matches ? 0.5 : clamp((view - rect.top) / (view + rect.height), 0, 1);
+      const x = reducedMotion.matches ? 0 : -18 + progress * 36;
+      tape.style.transform = 'translate3d(' + x + 'vw,0,0) rotate(-10deg)';
+    }
+    if (timeline) {
+      const rect = timeline.getBoundingClientRect();
+      const amount = clamp((view * 0.78 - rect.top) / (rect.height + view * 0.2), 0, 1);
+      if (trackProgress && timelineTrackLength) {
+        trackProgress.style.strokeDashoffset = String(timelineTrackLength * (1 - amount));
+        const distance = timelineTrackLength * amount;
+        const point = trackBase.getPointAtLength(distance);
+        const ahead = trackBase.getPointAtLength(Math.min(timelineTrackLength, distance + 2));
+        const angle = Math.atan2(ahead.y - point.y, ahead.x - point.x) * 180 / Math.PI;
+        trackCar?.setAttribute('transform', 'translate(' + point.x + ' ' + point.y + ') rotate(' + angle + ')');
+      }
+      timelineItems.forEach((item) => {
+        const itemRect = item.getBoundingClientRect();
+        item.classList.toggle('is-active', itemRect.top < view * 0.72 && itemRect.bottom > view * 0.28);
+      });
+    }
+  };
+  let ticking = false;
+  const onScroll = () => {
+    if (!ticking) {
+      window.requestAnimationFrame(() => { updateScrollEffects(); ticking = false; });
+      ticking = true;
+    }
+  };
+  window.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('resize', () => { drawTimelineTrack(); onScroll(); });
+  drawTimelineTrack();
+  document.fonts?.ready.then(() => { drawTimelineTrack(); updateScrollEffects(); });
+  updateScrollEffects();
+
+  const form = document.querySelector('#contact-form');
+  form?.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const data = new FormData(form);
+    const subject = encodeURIComponent('[BET] ' + data.get('subject') + ' — ' + data.get('name'));
+    const bodyText = ['Nome: ' + data.get('name'), 'Email: ' + data.get('email'), '', data.get('message')].join('\n');
+    document.querySelector('.form-status').textContent = 'Bozza pronta: completa l’invio nel tuo programma email.';
+    window.location.href = 'mailto:info@bet-racing.it?subject=' + subject + '&body=' + encodeURIComponent(bodyText);
+  });
+})();

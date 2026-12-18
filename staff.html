@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d1b2a">
+  <meta name="description" content="Area riservata allo staff B.E.T.">
+  <title>Area Staff — B.E.T.</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800;900&family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="staff.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script defer src="staff-config.js"></script>
+  <script defer src="staff.js"></script>
+</head>
+<body>
+  <header class="staff-header">
+    <a class="staff-brand" href="index.html" aria-label="B.E.T. Home"><img src="assets/bet-mark-light.png" alt=""><span>B.E.T.<small>AREA STAFF</small></span></a>
+    <a class="back-link" href="index.html">TORNA AL SITO <span aria-hidden="true">↗</span></a>
+  </header>
+  <main class="staff-main">
+    <section class="login-panel panel" id="login-panel" aria-labelledby="login-title">
+      <p class="eyebrow">ACCESSO RISERVATO / BET</p>
+      <h1 id="login-title">Area <em>staff.</em></h1>
+      <p class="muted">Accedi con l'account BET assegnato dall'amministratore.</p>
+      <form id="login-form" class="form-stack">
+        <label>Email<input name="email" type="email" autocomplete="username" required></label>
+        <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+        <button class="primary-button" type="submit">Accedi <span aria-hidden="true">↗</span></button>
+        <p class="status" id="login-status" role="status" aria-live="polite"></p>
+      </form>
+      <p class="config-note" id="config-note" hidden>Completa <code>staff-config.js</code> con l'URL del progetto Supabase e la chiave Publishable.</p>
+    </section>
+
+    <section class="dashboard" id="dashboard" hidden>
+      <div class="dashboard-heading">
+        <div><p class="eyebrow">BET / CONTROL ROOM</p><h1>Ciao, <em id="staff-name">staff</em></h1><p class="muted">Articoli e aggiornamenti del garage.</p></div>
+        <div class="account-actions"><span class="role-pill" id="role-pill">STAFF</span><button class="ghost-button" id="logout-button" type="button">Esci</button></div>
+      </div>
+      <p class="status global-status" id="global-status" role="status" aria-live="polite"></p>
+
+      <section class="panel editor-panel" aria-labelledby="article-heading">
+        <div class="panel-heading"><div><p class="eyebrow">NEWS / EDITOR</p><h2 id="article-heading">Nuovo articolo</h2></div><span class="panel-index">01</span></div>
+        <form id="article-form" class="editor-grid">
+          <label>Titolo<input name="title" maxlength="140" required placeholder="Es. Primi test in pista"></label>
+          <label>Data di creazione<input name="created_at" type="date" required></label>
+          <label>Categoria<input name="category" maxlength="60" required value="BET / NEWS"></label>
+          <label>Link immagine (facoltativo)<input name="image_url" type="url" placeholder="https://..."></label>
+          <label class="wide-field">Riepilogo<textarea name="summary" rows="2" maxlength="260" required placeholder="Una breve anteprima per la home e la pagina News"></textarea></label>
+          <label class="wide-field">Testo dell'articolo<textarea name="body" rows="7" required placeholder="Scrivi l'articolo. Lascia una riga vuota per iniziare un nuovo paragrafo."></textarea></label>
+          <label class="check-label"><input name="published" type="checkbox" checked> Pubblica subito</label>
+          <div class="form-actions"><button class="primary-button" type="submit">Pubblica articolo <span aria-hidden="true">↗</span></button><span class="muted small">I tre articoli più recenti saranno mostrati anche in home.</span></div>
+        </form>
+      </section>
+
+      <section class="panel article-list-panel" aria-labelledby="articles-heading">
+        <div class="panel-heading"><div><p class="eyebrow">ARCHIVIO / NEWS</p><h2 id="articles-heading">Articoli salvati</h2></div><button class="ghost-button" id="refresh-articles" type="button">Aggiorna</button></div>
+        <div class="article-list" id="article-list"><p class="muted">Accedi per caricare gli articoli.</p></div>
+      </section>
+
+      <section class="panel admin-panel" id="admin-panel" aria-labelledby="accounts-heading" hidden>
+        <div class="panel-heading"><div><p class="eyebrow">ADMIN / STAFF</p><h2 id="accounts-heading">Account del team</h2></div><span class="panel-index">02</span></div>
+        <p class="muted">Solo l'admin può creare account o modificarne email, nome, ruolo, stato e password.</p>
+        <div class="admin-grid">
+          <form id="account-form" class="form-stack account-form">
+            <h3 id="account-form-heading">Crea un account</h3>
+            <label>Nome completo<input name="full_name" maxlength="100" required></label>
+            <label>Email<input name="email" type="email" autocomplete="off" required></label>
+            <label id="password-label">Password iniziale<input name="password" type="password" minlength="10" autocomplete="new-password" required><small>Almeno 10 caratteri. Comunicala al membro in modo sicuro.</small></label>
+            <label>Ruolo<select name="role"><option value="staff">Staff</option><option value="admin">Admin</option></select></label>
+            <label class="check-label" id="active-label" hidden><input name="active" type="checkbox" checked> Account attivo</label>
+            <div class="form-actions"><button class="primary-button" id="account-submit" type="submit">Crea account <span aria-hidden="true">↗</span></button><button class="ghost-button" id="cancel-account-edit" type="button" hidden>Annulla modifica</button></div>
+          </form>
+          <div class="account-list-wrap"><div class="list-heading"><h3>Utenti registrati</h3><button class="ghost-button" id="refresh-accounts" type="button">Aggiorna</button></div><div class="account-list" id="account-list"><p class="muted">Caricamento account...</p></div></div>
+        </div>
+      </section>
+    </section>
+  </main>
+  <footer class="staff-footer"><span>© 2026 B.E.T. / AREA RISERVATA AL TEAM</span><a href="termini.html">NOTE LEGALI</a></footer>
+</body>
+</html>
