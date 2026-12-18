@@ -372,6 +372,6 @@
     const subject = encodeURIComponent('[BET] ' + data.get('subject') + ' — ' + data.get('name'));
     const bodyText = ['Nome: ' + data.get('name'), 'Email: ' + data.get('email'), '', data.get('message')].join('\n');
     document.querySelector('.form-status').textContent = 'Bozza pronta: completa l’invio nel tuo programma email.';
-    window.location.href = 'mailto:info@bet-racing.it?subject=' + subject + '&body=' + encodeURIComponent(bodyText);
+    window.location.href = 'mailto:info@baraccaengineering.it?subject=' + subject + '&body=' + encodeURIComponent(bodyText);
   });
 })();
