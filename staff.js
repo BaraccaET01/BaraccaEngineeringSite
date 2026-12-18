@@ -8,6 +8,8 @@
   const globalStatus = document.querySelector('#global-status');
   const adminPanel = document.querySelector('#admin-panel');
   const accountForm = document.querySelector('#account-form');
+  const articleBodyEditor = document.querySelector('#article-body-editor');
+  const articleBodyValue = document.querySelector('#article-body-value');
   let supabaseClient = null;
   let currentUser = null;
   let currentProfile = null;
@@ -26,6 +28,33 @@
     if (!value) return '';
     const date = new Date(value + 'T12:00:00');
     return new Intl.DateTimeFormat('it-IT', { day: '2-digit', month: 'short', year: 'numeric' }).format(date).replace('.', '').toUpperCase();
+  };
+  const cleanArticleHtml = (html) => {
+    const allowed = new Set(['P', 'H2', 'H3', 'STRONG', 'B', 'EM', 'I', 'U', 'A', 'UL', 'OL', 'LI', 'BLOCKQUOTE', 'BR']);
+    const parsed = new DOMParser().parseFromString(String(html || ''), 'text/html');
+    const cleanNode = (node) => {
+      if (node.nodeType === Node.TEXT_NODE) return document.createTextNode(node.textContent || '');
+      if (node.nodeType !== Node.ELEMENT_NODE) return document.createDocumentFragment();
+      if (!allowed.has(node.tagName)) {
+        const fragment = document.createDocumentFragment();
+        Array.from(node.childNodes).forEach((child) => fragment.append(cleanNode(child)));
+        return fragment;
+      }
+      const clean = document.createElement(node.tagName.toLowerCase());
+      if (node.tagName === 'A') {
+        const href = node.getAttribute('href') || '';
+        if (/^(https?:|mailto:)/i.test(href)) {
+          clean.href = href;
+          clean.target = '_blank';
+          clean.rel = 'noopener noreferrer';
+        }
+      }
+      Array.from(node.childNodes).forEach((child) => clean.append(cleanNode(child)));
+      return clean;
+    };
+    const output = document.createElement('div');
+    Array.from(parsed.body.childNodes).forEach((node) => output.append(cleanNode(node)));
+    return output.innerHTML;
   };
   const setLoggedOut = (message = '', success = false) => {
     currentUser = null;
@@ -144,6 +173,8 @@
     editingArticleId = null;
     const form = document.querySelector('#article-form');
     form.reset();
+    articleBodyEditor.innerHTML = '';
+    articleBodyValue.value = '';
     form.elements.created_at.value = today();
     form.elements.category.value = 'BET / NEWS';
     form.elements.published.checked = true;
@@ -160,7 +191,11 @@
     form.elements.category.value = article.category || 'BET / NEWS';
     form.elements.image_url.value = article.image_url || '';
     form.elements.summary.value = article.summary || '';
-    form.elements.body.value = article.body || '';
+    const rawBody = article.body || '';
+    articleBodyEditor.innerHTML = cleanArticleHtml(/<\/?[a-z][\s\S]*>/i.test(rawBody)
+      ? rawBody
+      : rawBody.split(/\n\s*\n/).map((part) => '<p>' + part.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>') + '</p>').join(''));
+    articleBodyValue.value = articleBodyEditor.innerHTML;
     form.elements.published.checked = article.published === true;
     document.querySelector('#article-heading').textContent = 'Modifica articolo';
     document.querySelector('#article-submit').innerHTML = 'Salva modifiche <span aria-hidden="true">↗</span>';
@@ -207,6 +242,11 @@
     event.preventDefault();
     if (!currentUser) return;
     const form = event.currentTarget;
+    articleBodyValue.value = cleanArticleHtml(articleBodyEditor.innerHTML);
+    if (!articleBodyEditor.innerText.trim()) {
+      setStatus(globalStatus, 'Scrivi il testo dell’articolo prima di pubblicarlo.');
+      return;
+    }
     const values = new FormData(form);
     const imageUrl = String(values.get('image_url') || '').trim();
     if (imageUrl && !/^https?:\/\//i.test(imageUrl)) {
@@ -241,6 +281,23 @@
     resetArticleForm();
     setStatus(globalStatus, wasEditing ? 'Articolo aggiornato.' : 'Articolo salvato. Le pagine News e Home si aggiornano dal database.', true);
     await loadArticles();
+  });
+
+  articleBodyEditor.addEventListener('input', () => { articleBodyValue.value = articleBodyEditor.innerHTML; });
+  document.querySelectorAll('.format-toolbar [data-format]').forEach((button) => {
+    button.addEventListener('mousedown', (event) => event.preventDefault());
+    button.addEventListener('click', () => {
+      const command = button.dataset.format;
+      let value = button.dataset.value || null;
+      if (command === 'createLink') {
+        value = window.prompt('Incolla il link (https://...)');
+        if (!value) return;
+        if (!/^(https?:\/\/|mailto:)/i.test(value)) value = 'https://' + value;
+      }
+      articleBodyEditor.focus();
+      document.execCommand(command, false, value);
+      articleBodyValue.value = articleBodyEditor.innerHTML;
+    });
   });
   document.querySelector('#refresh-articles').addEventListener('click', loadArticles);
   document.querySelector('#cancel-article-edit').addEventListener('click', resetArticleForm);
