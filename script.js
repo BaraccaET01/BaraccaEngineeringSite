@@ -1,5 +1,5 @@
 (() => {
-  // Gli articoli si scrivono nei blocchi .news-entry dell'HTML, sia in index.html sia in news.html.
+  // Archivio HTML di riserva: con Supabase configurato, Home e News usano solo il database.
   const NEWS_ARTICLES = Array.from(document.querySelectorAll('.news-source .news-entry')).map((entry) => ({
     id: entry.dataset.id || '',
     title: entry.querySelector('[data-title]')?.textContent.trim() || '',
@@ -93,7 +93,10 @@
   const sortNews = (articles) => articles
     .filter((item) => item.id && item.title && item.createdAt && Number.isFinite(dateValue(item.createdAt)))
     .sort((a, b) => dateValue(b.createdAt) - dateValue(a.createdAt));
-  let sortedNews = sortNews(NEWS_ARTICLES);
+  const liveNewsConfig = window.BET_SUPABASE_CONFIG || {};
+  const liveNewsConfigured = Boolean(liveNewsConfig.url && !liveNewsConfig.url.includes('YOUR-PROJECT') && liveNewsConfig.publishableKey && !liveNewsConfig.publishableKey.includes('REPLACE_WITH'));
+  let liveNewsEmptyMessage = liveNewsConfigured ? 'Caricamento news dal database…' : 'Nuovi aggiornamenti dal garage arriveranno presto.';
+  let sortedNews = liveNewsConfigured ? [] : sortNews(NEWS_ARTICLES);
   const visualMarkup = (visual) => {
     if (visual === 'partner') return '<div class="news-graphic partner-graphic"><b>BET</b><span>×</span><b>+</b></div>';
     if (visual === 'airflow') return '<div class="news-graphic airflow"><span></span><span></span><span></span><b>CFD</b></div>';
@@ -109,11 +112,9 @@
   const renderNewsGrids = () => document.querySelectorAll('.news-grid').forEach((grid) => {
     const items = body.dataset.page === 'news' ? sortedNews : sortedNews.slice(0, 3);
     grid.innerHTML = items.map(articleCard).join('');
-    if (!items.length) grid.innerHTML = '<p class="news-empty">Nuovi aggiornamenti dal garage arriveranno presto.</p>';
+    if (!items.length) grid.innerHTML = '<p class="news-empty">' + escapeHtml(liveNewsEmptyMessage) + '</p>';
   });
   renderNewsGrids();
-  const liveNewsConfig = window.BET_SUPABASE_CONFIG || {};
-  const liveNewsConfigured = Boolean(liveNewsConfig.url && !liveNewsConfig.url.includes('YOUR-PROJECT') && liveNewsConfig.publishableKey && !liveNewsConfig.publishableKey.includes('REPLACE_WITH'));
   if (body.dataset.page === 'home' && location.protocol !== 'file:' && !liveNewsConfigured) {
     fetch('news.html', { cache: 'no-store' }).then((response) => {
       if (!response.ok) throw new Error('Archivio News non disponibile');
@@ -141,11 +142,17 @@
     const publicNewsClient = window.supabase.createClient(liveNewsConfig.url, liveNewsConfig.publishableKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
-    publicNewsClient.from('articles').select('id, slug, title, summary, body, category, image_url, created_at, published')
-      .eq('published', true).order('created_at', { ascending: false }).limit(100)
-      .then(({ data, error }) => {
-        if (error || !data?.length) return;
-        const liveArticles = data.map((item) => ({
+    const refreshLiveNews = async () => {
+      const { data, error } = await publicNewsClient.from('articles')
+        .select('id, slug, title, summary, body, category, image_url, created_at, published')
+        .eq('published', true).order('created_at', { ascending: false }).limit(100);
+      if (error) {
+        sortedNews = [];
+        liveNewsEmptyMessage = 'Impossibile caricare le news dal database. Riprova più tardi.';
+        renderNewsGrids();
+        return;
+      }
+      const liveArticles = (data || []).map((item) => ({
           id: item.id,
           title: item.title,
           summary: item.summary || '',
@@ -154,28 +161,23 @@
           imageUrl: item.image_url || '',
           visual: 'car',
           body: String(item.body || '').split(/\n\s*\n/).map((part) => part.trim()).filter(Boolean),
-        }));
-        sortedNews = sortNews(liveArticles);
-        renderNewsGrids();
-      }).catch(() => {});
+      }));
+      sortedNews = sortNews(liveArticles);
+      liveNewsEmptyMessage = sortedNews.length ? '' : 'Nessuna news pubblicata al momento.';
+      renderNewsGrids();
+    };
+    refreshLiveNews().catch(() => {
+      sortedNews = [];
+      liveNewsEmptyMessage = 'Impossibile caricare le news dal database. Riprova più tardi.';
+      renderNewsGrids();
+    });
     publicNewsClient.channel('bet-published-news')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'articles' }, async () => {
-        const { data, error } = await publicNewsClient.from('articles')
-          .select('id, slug, title, summary, body, category, image_url, created_at, published')
-          .eq('published', true).order('created_at', { ascending: false }).limit(100);
-        if (error || !data?.length) return;
-        sortedNews = sortNews(data.map((item) => ({
-          id: item.id,
-          title: item.title,
-          summary: item.summary || '',
-          createdAt: item.created_at,
-          category: item.category || 'BET / NEWS',
-          imageUrl: item.image_url || '',
-          visual: 'car',
-          body: String(item.body || '').split(/\n\s*\n/).map((part) => part.trim()).filter(Boolean),
-        })));
-        renderNewsGrids();
-      }).subscribe();
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'articles' }, refreshLiveNews)
+      .subscribe();
+  } else if (liveNewsConfigured) {
+    sortedNews = [];
+    liveNewsEmptyMessage = 'Client Supabase non caricato. Riprova più tardi.';
+    renderNewsGrids();
   }
 
   const newsDialog = document.createElement('dialog');
