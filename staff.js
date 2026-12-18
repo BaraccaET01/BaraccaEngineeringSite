@@ -36,15 +36,34 @@
   };
   const hasConfig = config.url && !config.url.includes('YOUR-PROJECT') &&
     config.publishableKey && !config.publishableKey.includes('REPLACE_WITH');
-  if (!hasConfig || !window.supabase?.createClient) {
+  let validProjectUrl = false;
+  try {
+    const parsedUrl = new URL(config.url);
+    validProjectUrl = parsedUrl.protocol === 'https:' || parsedUrl.protocol === 'http:';
+  } catch (_) {
+    validProjectUrl = false;
+  }
+  if (!hasConfig || !validProjectUrl || !window.supabase?.createClient) {
     configNote.hidden = false;
-    setStatus(loginStatus, !hasConfig ? 'Configura prima il progetto Supabase.' : 'Client Supabase non caricato: controlla la connessione e ricarica la pagina.');
+    const message = !hasConfig
+      ? 'Completa staff-config.js con il Project URL e la chiave Publishable.'
+      : !validProjectUrl
+        ? 'Il Project URL non è valido: copia da Supabase l’URL completo che inizia con https://.'
+        : 'Client Supabase non caricato: controlla la connessione e ricarica la pagina.';
+    setStatus(loginStatus, message);
     loginForm.querySelector('button').disabled = true;
     return;
   }
-  supabaseClient = window.supabase.createClient(config.url, config.publishableKey, {
-    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
-  });
+  try {
+    supabaseClient = window.supabase.createClient(config.url, config.publishableKey, {
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+    });
+  } catch (error) {
+    configNote.hidden = false;
+    setStatus(loginStatus, 'Errore nella configurazione Supabase: ' + error.message);
+    loginForm.querySelector('button').disabled = true;
+    return;
+  }
 
   const checkActiveProfile = async (user) => {
     const { data: profile, error } = await supabaseClient
