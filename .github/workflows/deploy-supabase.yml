@@ -26,4 +26,4 @@ jobs:
         with:
           version: latest
       - name: Deploy admin-users Edge Function
-        run: supabase functions deploy admin-users --project-ref "$SUPABASE_PROJECT_ID"
+        run: supabase functions deploy admin-users --remote="$SUPABASE_PROJECT_ID"
