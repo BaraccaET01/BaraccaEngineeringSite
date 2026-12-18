@@ -143,9 +143,13 @@ create policy "Authors and admins can update articles"
   );
 
 drop policy if exists "Admins can delete articles" on public.articles;
-create policy "Admins can delete articles"
+drop policy if exists "Authors and admins can delete articles" on public.articles;
+create policy "Authors and admins can delete articles"
   on public.articles for delete to authenticated
-  using ((select public.is_staff_admin()));
+  using (
+    (select public.is_active_staff())
+    and (author_id = (select auth.uid()) or (select public.is_staff_admin()))
+  );
 
 revoke all on public.staff_profiles from anon, authenticated;
 grant select on public.staff_profiles to authenticated;
