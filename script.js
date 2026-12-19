@@ -44,7 +44,7 @@
       year: 'A.S. 2025/2026',
       type: 'RISULTATO',
       title: '5° posto nella classifica generale',
-      imageUrl: 'https://lh3.googleusercontent.com/pw/AP1GczMGvbO3kT-x2hxdlOfQiJrxi1EUYmGyV6kt-OIhqKn3ldentl1AFOmlDWM-vJ3pkESyyw5bvVeS2SBKp4LcBo1LqS2Pu6Aq6CC-XSUefhdl_PPlhViUD4Ie0R_RZQBbX0Ag0kxqNr87OXkh7tlYnt5xBw=w1215-h911-s-no-gm?authuser=0',
+      imageUrl: 'https://i.postimg.cc/wBsfn4zX/IMG-7683.jpg',
       event: 'Competizione STEM Racing',
       result: 'Premio per la Miglior Ingegneria del Veicolo, assegnato dai giudici per la qualità della progettazione, la gestione dei pesi e lo sviluppo del pacchetto aerodinamico.'
     }
