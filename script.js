@@ -44,6 +44,7 @@
       year: 'A.S. 2025/2026',
       type: 'RISULTATO',
       title: '5° posto nella classifica generale',
+      imageUrl: 'https://lh3.googleusercontent.com/pw/AP1GczMGvbO3kT-x2hxdlOfQiJrxi1EUYmGyV6kt-OIhqKn3ldentl1AFOmlDWM-vJ3pkESyyw5bvVeS2SBKp4LcBo1LqS2Pu6Aq6CC-XSUefhdl_PPlhViUD4Ie0R_RZQBbX0Ag0kxqNr87OXkh7tlYnt5xBw=w1215-h911-s-no-gm?authuser=0',
       event: 'Competizione STEM Racing',
       result: 'Premio per la Miglior Ingegneria del Veicolo, assegnato dai giudici per la qualità della progettazione, la gestione dei pesi e lo sviluppo del pacchetto aerodinamico.'
     }
@@ -273,6 +274,15 @@
   const trackCenter = trackSvg?.querySelector('.timeline-road-center');
   const trackProgress = trackSvg?.querySelector('.timeline-road-progress');
   const trackCar = trackSvg?.querySelector('.timeline-f1-car');
+  const inspector = document.querySelector('.journey-inspector');
+  const inspectorTitle = inspector?.querySelector('.inspector-title');
+  const inspectorTag = inspector?.querySelector('.inspector-tag');
+  const inspectorMetricA = inspector?.querySelector('.metric-a');
+  const inspectorMetricB = inspector?.querySelector('.metric-b');
+  const inspectorOutput = inspector?.querySelector('.output-value');
+  const inspectorProgress = inspector?.querySelector('.inspector-progress b');
+  const inspectorDrawings = inspector?.querySelectorAll('.blueprint-drawing');
+  let activeTimelineStep = '';
   let timelineTrackLength = 0;
   const drawTimelineTrack = () => {
     if (!timeline || !trackSvg || !timelineItems.length) return;
@@ -344,14 +354,39 @@
         const point = trackBase.getPointAtLength(distance);
         const ahead = trackBase.getPointAtLength(Math.min(timelineTrackLength, distance + 2));
         const angle = Math.atan2(ahead.y - point.y, ahead.x - point.x) * 180 / Math.PI;
-        trackCar?.setAttribute('transform', 'translate(' + point.x + ' ' + point.y + ') rotate(' + angle + ')');
+        trackCar?.setAttribute('transform', 'translate(' + point.x + ' ' + point.y + ') rotate(' + (angle - 90) + ')');
       }
-      timelineItems.forEach((item) => {
-        const itemRect = item.getBoundingClientRect();
-        item.classList.toggle('is-active', itemRect.top < view * 0.72 && itemRect.bottom > view * 0.28);
-      });
+      const focusLine = view * 0.46;
+      const activeItem = timelineItems.reduce((closest, item) => {
+        const rect = item.getBoundingClientRect();
+        const center = rect.top + rect.height / 2;
+        return !closest || Math.abs(center - focusLine) < closest.distance ? { item, distance: Math.abs(center - focusLine) } : closest;
+      }, null)?.item;
+      timelineItems.forEach((item) => item.classList.toggle('is-active', item === activeItem));
+      if (activeItem && inspector && activeTimelineStep !== activeItem.dataset.step) {
+        activeTimelineStep = activeItem.dataset.step;
+        inspectorTitle.textContent = activeItem.querySelector('h3').textContent;
+        inspectorTag.textContent = activeItem.dataset.tag;
+        inspectorMetricA.textContent = activeItem.dataset.metricA;
+        inspectorMetricB.textContent = activeItem.dataset.metricB;
+        inspectorOutput.textContent = activeItem.dataset.output;
+        inspectorProgress.textContent = activeTimelineStep;
+        inspectorDrawings.forEach((drawing) => drawing.classList.toggle('is-current', drawing.classList.contains('blueprint-' + activeTimelineStep)));
+        inspector.classList.remove('is-updating');
+        void inspector.offsetWidth;
+        inspector.classList.add('is-updating');
+      }
     }
   };
+  timelineItems.forEach((item) => {
+    item.addEventListener('click', () => item.scrollIntoView({ behavior: reducedMotion.matches ? 'auto' : 'smooth', block: 'center' }));
+    item.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        item.scrollIntoView({ behavior: reducedMotion.matches ? 'auto' : 'smooth', block: 'center' });
+      }
+    });
+  });
   let ticking = false;
   const onScroll = () => {
     if (!ticking) {
