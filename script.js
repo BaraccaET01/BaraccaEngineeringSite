@@ -1,4 +1,49 @@
 (() => {
+  const gtmId = window.BET_GTM_CONTAINER_ID || '';
+  const analyticsId = window.BET_GA_MEASUREMENT_ID || '';
+  if (/^GTM-[A-Z0-9]+$/i.test(gtmId) && /^G-[A-Z0-9]+$/i.test(analyticsId)) {
+    const consentKey = 'bet-analytics-consent-v1';
+    const readConsent = () => { try { return localStorage.getItem(consentKey); } catch (_) { return null; } };
+    const saveConsent = (choice) => { try { localStorage.setItem(consentKey, choice); } catch (_) {} };
+    let analyticsStarted = false;
+    const startAnalytics = () => {
+      if (analyticsStarted) return;
+      analyticsStarted = true;
+      window.dataLayer = window.dataLayer || [];
+      window.gtag = function(){ window.dataLayer.push(arguments); };
+      window.gtag('consent', 'default', { analytics_storage: 'denied', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' });
+      window.gtag('consent', 'update', { analytics_storage: 'granted', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' });
+      window.dataLayer.push({ bet_ga_measurement_id: analyticsId });
+      window.dataLayer.push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' });
+      const tag = document.createElement('script');
+      tag.async = true;
+      tag.src = 'https://www.googletagmanager.com/gtm.js?id=' + encodeURIComponent(gtmId);
+      document.head.append(tag);
+    };
+    const banner = document.createElement('aside');
+    banner.className = 'analytics-consent';
+    banner.setAttribute('role', 'dialog');
+    banner.setAttribute('aria-label', 'Preferenze di misurazione');
+    banner.hidden = true;
+    banner.innerHTML = '<div><span class="analytics-consent-kicker">PREFERENZE / PRIVACY</span><p>Possiamo usare Google Analytics per capire come viene usato il sito. Si attiva solo se scegli “Consenti”.</p></div><div class="analytics-consent-actions"><button type="button" class="analytics-deny">Rifiuta</button><button type="button" class="analytics-accept">Consenti analytics</button></div>';
+    const settings = document.createElement('button');
+    settings.type = 'button';
+    settings.className = 'analytics-settings';
+    settings.textContent = 'Preferenze analytics';
+    settings.setAttribute('aria-label', 'Apri le preferenze analytics');
+    const openConsent = () => { banner.hidden = false; banner.querySelector('.analytics-accept').focus(); };
+    const closeConsent = () => { banner.hidden = true; settings.focus(); };
+    banner.querySelector('.analytics-accept').addEventListener('click', () => { saveConsent('granted'); closeConsent(); startAnalytics(); });
+    banner.querySelector('.analytics-deny').addEventListener('click', () => {
+      saveConsent('denied');
+      if (window.gtag) window.gtag('consent', 'update', { analytics_storage: 'denied', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' });
+      closeConsent();
+    });
+    settings.addEventListener('click', openConsent);
+    document.body.append(banner, settings);
+    if (readConsent() === 'granted') startAnalytics();
+    else if (!readConsent()) openConsent();
+  }
   const cleanArticleHtml = (html) => {
     const allowed = new Set(['P', 'H2', 'H3', 'STRONG', 'B', 'EM', 'I', 'U', 'A', 'UL', 'OL', 'LI', 'BLOCKQUOTE', 'BR']);
     const parsed = new DOMParser().parseFromString(String(html || ''), 'text/html');
@@ -44,7 +89,7 @@
       year: 'A.S. 2025/2026',
       type: 'RISULTATO',
       title: '5° posto nella classifica generale',
-      imageUrl: 'https://i.postimg.cc/wBsfn4zX/IMG-7683.jpg',
+      imageUrl: 'https://lh3.googleusercontent.com/pw/AP1GczMGvbO3kT-x2hxdlOfQiJrxi1EUYmGyV6kt-OIhqKn3ldentl1AFOmlDWM-vJ3pkESyyw5bvVeS2SBKp4LcBo1LqS2Pu6Aq6CC-XSUefhdl_PPlhViUD4Ie0R_RZQBbX0Ag0kxqNr87OXkh7tlYnt5xBw=w1215-h911-s-no-gm?authuser=0',
       event: 'Competizione STEM Racing',
       result: 'Premio per la Miglior Ingegneria del Veicolo, assegnato dai giudici per la qualità della progettazione, la gestione dei pesi e lo sviluppo del pacchetto aerodinamico.'
     }
@@ -411,3 +456,4 @@
   });
 })();
 document.querySelectorAll(".team-card").forEach((card) => { card.addEventListener("click", () => { const active = !card.classList.contains("is-active"); document.querySelectorAll(".team-card.is-active").forEach((item) => { item.classList.remove("is-active"); item.setAttribute("aria-expanded", "false"); }); if (active) { card.classList.add("is-active"); card.setAttribute("aria-expanded", "true"); } }); card.addEventListener("keydown", (event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); card.click(); } }); });
+const sponsorPage = document.querySelector(".sponsor-page"); if (sponsorPage) { const packages = [...sponsorPage.querySelectorAll(".partner-package")]; sponsorPage.querySelectorAll("[data-tier-filter]").forEach((button) => button.addEventListener("click", () => { const tier = button.dataset.tierFilter; sponsorPage.querySelectorAll("[data-tier-filter]").forEach((item) => item.setAttribute("aria-pressed", String(item === button))); packages.forEach((section) => { section.hidden = tier !== "all" && section.dataset.tier !== tier; }); })); sponsorPage.querySelectorAll(".sponsor-card-trigger").forEach((button) => button.addEventListener("click", () => { const card = button.closest(".sponsor-card"); const open = !card.classList.contains("is-open"); sponsorPage.querySelectorAll(".sponsor-card.is-open").forEach((item) => { item.classList.remove("is-open"); item.querySelector(".sponsor-card-trigger")?.setAttribute("aria-expanded", "false"); }); if (open) { card.classList.add("is-open"); button.setAttribute("aria-expanded", "true"); } })); }
