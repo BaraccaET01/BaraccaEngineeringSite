@@ -25,7 +25,7 @@
     banner.setAttribute('role', 'dialog');
     banner.setAttribute('aria-label', 'Preferenze di misurazione');
     banner.hidden = true;
-    banner.innerHTML = '<div><span class="analytics-consent-kicker">PREFERENZE / PRIVACY</span><p>Possiamo usare Google Analytics per capire come viene usato il sito. Si attiva solo se scegli “Consenti”.</p></div><div class="analytics-consent-actions"><button type="button" class="analytics-deny">Rifiuta</button><button type="button" class="analytics-accept">Consenti analytics</button></div>';
+    banner.innerHTML = '<div class="analytics-consent-copy"><span class="analytics-consent-kicker">PREFERENZE / PRIVACY</span><p>Possiamo usare Google Analytics per capire come viene usato il sito. Si attiva solo se scegli “Consenti”.</p><a class="analytics-policy-link" href="cookie-policy.html">Leggi la Cookie Policy ↗</a></div><div class="analytics-consent-actions"><button type="button" class="analytics-deny">Rifiuta</button><button type="button" class="analytics-accept">Consenti analytics</button></div>';
     const settings = document.createElement('button');
     settings.type = 'button';
     settings.className = 'analytics-settings';
@@ -42,7 +42,7 @@
     settings.addEventListener('click', openConsent);
     document.body.append(banner, settings);
     if (readConsent() === 'granted') startAnalytics();
-    else if (!readConsent()) openConsent();
+    else if (!readConsent() && !location.pathname.endsWith('/cookie-policy.html') && location.pathname !== 'cookie-policy.html') openConsent();
   }
   const cleanArticleHtml = (html) => {
     const allowed = new Set(['P', 'H2', 'H3', 'STRONG', 'B', 'EM', 'I', 'U', 'A', 'UL', 'OL', 'LI', 'BLOCKQUOTE', 'BR']);
