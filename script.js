@@ -97,18 +97,21 @@
 
   const body = document.body;
   const themeButton = document.querySelector('.theme-toggle');
-  const themeIcon = document.querySelector('.theme-icon');
-  const themeLabel = document.querySelector('.theme-label');
   const themeMeta = document.querySelector('meta[name="theme-color"]');
   const media = window.matchMedia('(prefers-color-scheme: light)');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   const applyTheme = (theme, animate = false) => {
-    const light = theme === 'light';
+    const dark = theme === 'dark';
+    const light = !dark;
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
     body.classList.toggle('light', light);
-    themeButton.setAttribute('aria-label', light ? 'Attiva tema scuro' : 'Attiva tema chiaro');
-    themeIcon.textContent = light ? '◐' : '☼';
-    themeLabel.textContent = light ? 'SCURO' : 'CHIARO';
+    document.querySelectorAll('.stem-racing-footer-logo[data-light-src]').forEach((logo) => {
+      logo.src = light ? logo.dataset.lightSrc : logo.dataset.darkSrc;
+    });
+    themeButton.setAttribute('aria-checked', String(dark));
+    themeButton.setAttribute('aria-label', 'Modalità scura');
+    themeButton.title = dark ? 'Passa alla modalità chiara' : 'Passa alla modalità scura';
     themeMeta.content = light ? '#e0e1dd' : '#0d1b2a';
     if (animate) {
       body.classList.remove('theme-switching');
@@ -117,15 +120,18 @@
       window.setTimeout(() => body.classList.remove('theme-switching'), 950);
     }
   };
-  const savedTheme = localStorage.getItem('bet-theme');
+  let savedTheme = null;
+  try { savedTheme = localStorage.getItem('theme') || localStorage.getItem('bet-theme'); } catch (_) {}
   applyTheme(savedTheme || (media.matches ? 'light' : 'dark'));
   themeButton.addEventListener('click', () => {
-    const theme = body.classList.contains('light') ? 'dark' : 'light';
-    localStorage.setItem('bet-theme', theme);
+    const theme = themeButton.getAttribute('aria-checked') === 'true' ? 'light' : 'dark';
+    try { localStorage.setItem('theme', theme); localStorage.setItem('bet-theme', theme); } catch (_) {}
     applyTheme(theme, true);
   });
   media.addEventListener('change', (event) => {
-    if (!localStorage.getItem('bet-theme')) applyTheme(event.matches ? 'light' : 'dark');
+    let hasSavedTheme = false;
+    try { hasSavedTheme = !!(localStorage.getItem('theme') || localStorage.getItem('bet-theme')); } catch (_) {}
+    if (!hasSavedTheme) applyTheme(event.matches ? 'light' : 'dark');
   });
 
   const menuButton = document.querySelector('.menu-toggle');
@@ -446,14 +452,46 @@
   updateScrollEffects();
 
   const form = document.querySelector('#contact-form');
-  form?.addEventListener('submit', (event) => {
-    event.preventDefault();
-    const data = new FormData(form);
-    const subject = encodeURIComponent('[BET] ' + data.get('subject') + ' — ' + data.get('name'));
-    const bodyText = ['Nome: ' + data.get('name'), 'Email: ' + data.get('email'), '', data.get('message')].join('\n');
-    document.querySelector('.form-status').textContent = 'Bozza pronta: completa l’invio nel tuo programma email.';
-    window.location.href = 'mailto:info@bet-racing.it?subject=' + subject + '&body=' + encodeURIComponent(bodyText);
-  });
+  if (form) {
+    const status = form.querySelector('.form-status');
+    const getEmailDraft = () => {
+      const data = new FormData(form);
+      return {
+        subject: '[BET] ' + data.get('subject') + ' — ' + data.get('name'),
+        body: ['Nome: ' + data.get('name'), 'Email: ' + data.get('email'), '', data.get('message')].join('\n')
+      };
+    };
+    const copyEmailDraft = async () => {
+      if (!form.reportValidity()) return false;
+      const draft = getEmailDraft();
+      const text = 'A: info@baraccaengineering.it\nOggetto: ' + draft.subject + '\n\n' + draft.body;
+      try {
+        await navigator.clipboard.writeText(text);
+        status.textContent = 'Messaggio copiato. Puoi incollarlo nella tua email.';
+        return true;
+      } catch (_) {
+        const field = document.createElement('textarea');
+        field.value = text;
+        field.setAttribute('readonly', '');
+        field.style.position = 'fixed';
+        field.style.opacity = '0';
+        document.body.append(field);
+        field.select();
+        const copied = document.execCommand('copy');
+        field.remove();
+        status.textContent = copied ? 'Messaggio copiato. Puoi incollarlo nella tua email.' : 'La copia automatica non è riuscita: seleziona e copia i campi del modulo.';
+        return copied;
+      }
+    };
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (!form.reportValidity()) return;
+      const draft = getEmailDraft();
+      status.textContent = 'Apro il programma email; controlla la bozza e premi Invia.';
+      window.location.href = 'mailto:info@baraccaengineering.it?subject=' + encodeURIComponent(draft.subject) + '&body=' + encodeURIComponent(draft.body);
+    });
+    form.querySelector('.copy-email-button')?.addEventListener('click', copyEmailDraft);
+  }
 })();
 document.querySelectorAll(".team-card").forEach((card) => { card.addEventListener("click", () => { const active = !card.classList.contains("is-active"); document.querySelectorAll(".team-card.is-active").forEach((item) => { item.classList.remove("is-active"); item.setAttribute("aria-expanded", "false"); }); if (active) { card.classList.add("is-active"); card.setAttribute("aria-expanded", "true"); } }); card.addEventListener("keydown", (event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); card.click(); } }); });
 const sponsorPage = document.querySelector(".sponsor-page"); if (sponsorPage) { const packages = [...sponsorPage.querySelectorAll(".partner-package")]; sponsorPage.querySelectorAll("[data-tier-filter]").forEach((button) => button.addEventListener("click", () => { const tier = button.dataset.tierFilter; sponsorPage.querySelectorAll("[data-tier-filter]").forEach((item) => item.setAttribute("aria-pressed", String(item === button))); packages.forEach((section) => { section.hidden = tier !== "all" && section.dataset.tier !== tier; }); })); sponsorPage.querySelectorAll(".sponsor-card-trigger").forEach((button) => button.addEventListener("click", () => { const card = button.closest(".sponsor-card"); const open = !card.classList.contains("is-open"); sponsorPage.querySelectorAll(".sponsor-card.is-open").forEach((item) => { item.classList.remove("is-open"); item.querySelector(".sponsor-card-trigger")?.setAttribute("aria-expanded", "false"); }); if (open) { card.classList.add("is-open"); button.setAttribute("aria-expanded", "true"); } })); }
