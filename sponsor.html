@@ -20,6 +20,8 @@ html.bet-intro-leaving body::before,html.bet-intro-leaving body::after{opacity:0
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800;900&family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   
   <link rel="stylesheet" href="styles.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="staff-config.js" defer></script>
   <script src="analytics-config.js" defer></script>
   <script src="script.js" defer></script>
 </head>
@@ -37,45 +39,8 @@ html.bet-intro-leaving body::before,html.bet-intro-leaving body::after{opacity:0
       <div class="section-kicker"><span>04 / SPONSOR & PARTNER</span><span>INSIEME, VERSO LA PROSSIMA SFIDA</span></div><div class="sponsor-layout"><div><h2>Chi investe<br>nel nostro <em>futuro.</em></h2><p class="lead">Il progetto BET cresce grazie a chi crede nel valore dell'innovazione e della formazione giovanile.</p><p>Sostenere BET significa investire in talento, visibilità e tecnologia, accompagnando un team giovane dalla progettazione alla competizione.</p><a href="contatti.html#contatti" class="button button-dark">Diventa partner <span>↗</span></a></div><div class="benefits"><article><span>01</span><div><h3>Visibilità del brand</h3><p>Il tuo marchio sulla vettura, sulla divisa, sul sito e sui nostri canali.</p></div></article><article><span>02</span><div><h3>Presenza agli eventi</h3><p>Un posto in prima fila durante competizioni e manifestazioni pubbliche.</p></div></article><article><span>03</span><div><h3>Valore condiviso</h3><p>Associa il tuo nome a un progetto educativo ad alto contenuto tecnologico.</p></div></article></div></div>
       <div class="partner-band">
         <span class="small-label">PARTNER CHE FANNO CORRERE LE IDEE</span>
-        <p class="partner-intro">Scopri i pacchetti di collaborazione. Passa sul logo per conoscere il partner.</p>
-        <div class="partner-packages">
-          <section class="partner-package" aria-labelledby="package-main">
-            <div class="partner-package-heading"><span class="small-label">PACCHETTO 01</span><h3 id="package-main">Main</h3></div>
-            <div class="partner-logos">
-              <article class="sponsor-card" tabindex="0" aria-label="Sponsor Main: Gentili">
-                <div class="sponsor-logo-frame"><img class="partner-logo-image" src="https://www.gentilisrl.eu/images/2025/03/18/logo-gentili-colori-compresso.png" alt="Logo segnaposto pacchetto Main"></div>
-                <div class="sponsor-card-info"><span>MAIN SPONSOR</span><h4>Gentili S.r.l.</h4><p>Partner tecnico e aziendale principale, specializzato nelle lavorazioni e nei componenti d'officina per lo sviluppo della monoposto.</p></div>
-              </article>
-            </div>
-          </section>
-          <section class="partner-package" aria-labelledby="package-partner">
-            <div class="partner-package-heading"><span class="small-label">PACCHETTO 02</span><h3 id="package-partner">Partner</h3></div>
-            <div class="partner-logos">
-              <article class="sponsor-card" tabindex="0" aria-label="Sponsor Partner: Ansys">
-                <div class="sponsor-logo-frame"><img class="partner-logo-image" src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTJ8kjNz-pchAShzKakvB2A3toqqotBpKMPip0yIU8PSWtS-adDKvch125A&s=10" alt="Logo segnaposto pacchetto Standard"></div>
-                <div class="sponsor-card-info"><span>PARTNER</span><h4>ANSYS</h4><p>Azienda tecnologica leader mondiale nello sviluppo di software per la simulazione ingegneristica (CAE) che permette di progettare, testare e ottimizzare il comportamento reale dei prodotti attraverso prototipi virtuali in diversi ambiti fisici e industriali.</p></div>
-              </article>
-            </div>
-          </section>
-          <section class="partner-package" aria-labelledby="package-partner">
-            <div class="partner-package-heading"><span class="small-label">PACCHETTO 03</span><h3 id="package-partner">Partner</h3></div>
-            <div class="partner-logos">
-              <article class="sponsor-card" tabindex="0" aria-label="Sponsor Partner: San. Bertoldino">
-                <div class="sponsor-logo-frame"><img class="partner-logo-image" src="https://i.postimg.cc/28dvWXYS/file-00000000042c8210a14b23323720ab7c-(1).png" alt="Logo segnaposto pacchetto Partner"></div>
-                <div class="sponsor-card-info"><span>PARTNER</span><h4>San. Bertoldino Coop.</h4><p>Realtà agricola e zootecnica, sostiene con un contributo economico il progetto del BET.</p></div>
-              </article>
-            </div>
-          </section>
-         <section class="partner-package" aria-labelledby="package-low">
-            <div class="partner-package-heading"><span class="small-label">PACCHETTO 04</span><h3 id="package-partner">Partner</h3></div>
-            <div class="partner-logos">
-              <article class="sponsor-card" tabindex="0" aria-label="Sponsor Partner: Renner Italia">
-                <div class="sponsor-logo-frame"><img class="partner-logo-image" src="https://i.postimg.cc/W3sx2ys7/PHOTO-2026-12-12-18-32-14.png" alt="Logo segnaposto pacchetto Low"></div>
-                <div class="sponsor-card-info"><span>PARTNER</span><h4>Renner Italia</h4><p>Azienda chimica, specializzata nella formulazione, produzione e commercializzazione di vernici per il legno.</p></div>
-              </article>
-            </div>
-          </section> 
-        </div>
+        <p class="partner-intro">I partner BET, raccolti nelle fasce MAIN, PARTNER e MINOR. Apri una scheda per saperne di più.</p>
+        <div class="partner-packages" id="sponsor-packages" aria-live="polite" aria-busy="true"><p class="sponsor-loading">Caricamento sponsor dal database…</p></div>
       </div>
     </section>
   </main>
