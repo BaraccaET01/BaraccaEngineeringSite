@@ -1,0 +1,68 @@
+body[data-page="home"] #gl,
+body[data-page="home"] #fall,
+body[data-page="home"] #ov{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+body[data-page="home"] #gl{z-index:0}
+body[data-page="home"] #fall{z-index:0;display:none;object-fit:contain;padding:8%}
+body[data-page="home"] #ov{z-index:2}
+body[data-page="home"] #ov line{stroke:#778da9;opacity:.7}
+body[data-page="home"] #ov text{fill:#e0e1dd;font:12px Inter,Manrope,sans-serif}
+body[data-page="home"] #bar{position:fixed;left:0;bottom:0;height:2px;width:100%;background:#778da9;transform-origin:0 0;transform:scaleX(0);z-index:40}
+body[data-page="home"] #load{position:fixed;inset:0;z-index:1000;background:#050608;color:#e0e1dd;display:grid;place-content:center;gap:12px;text-align:center;transition:opacity 1.2s ease}
+body[data-page="home"] #load b{font:700 48px "Space Grotesk",Manrope,sans-serif;letter-spacing:.2em}
+body[data-page="home"] #load i{display:block;width:min(240px,45vw);height:1px;background:#778da9;box-shadow:0 0 16px rgba(119,141,169,.5);animation:betLoadLine 1.4s ease-in-out infinite alternate}
+body[data-page="home"] #load .k{font-size:9px;letter-spacing:.2em;text-transform:uppercase;color:#aab8c5}
+@keyframes betLoadLine{from{transform:scaleX(.05)}to{transform:scaleX(1)}}
+body[data-page="home"] .immersive-home{position:relative;z-index:1;isolation:isolate;overflow:clip;background:transparent;color:#e0e1dd;font-family:Inter,Manrope,Arial,sans-serif}
+body[data-page="home"] .immersive-home section{position:relative;z-index:1;min-height:100svh;padding:100px 6vw 8vh;display:flex;flex-direction:column;justify-content:flex-end;color:#e0e1dd;text-shadow:0 2px 18px rgba(0,0,0,.82)}
+body[data-page="home"] .immersive-home section>*{max-width:34rem}
+body[data-page="home"] .immersive-home h1,
+body[data-page="home"] .immersive-home h2,
+body[data-page="home"] .immersive-home h3{font-family:"Space Grotesk",Manrope,sans-serif;line-height:1;letter-spacing:-.02em}
+body[data-page="home"] .immersive-home h1,
+body[data-page="home"] .immersive-home h2{font-size:clamp(2.5rem,7vw,6.5rem);text-transform:none}
+body[data-page="home"] .immersive-home p{color:#c1cbd4;margin:18px 0 0;font-size:15px;line-height:1.65}
+body[data-page="home"] .immersive-home .k{font-size:10px;letter-spacing:.25em;color:#aab8c5;text-transform:uppercase}
+body[data-page="home"] .immersive-home .cta{display:inline-block;margin-top:24px;border:1px solid #778da9;padding:12px 20px;color:#e0e1dd;font:10px "DM Mono",monospace;letter-spacing:.09em;text-transform:uppercase;transition:background .2s,color .2s}
+body[data-page="home"] .immersive-home .cta:hover{background:#e0e1dd;color:#0d1b2a}
+body[data-page="home"] .immersive-home .tall{min-height:260svh}
+body[data-page="home"] .immersive-home .tall>div{position:sticky;bottom:8vh}
+body[data-page="home"] .immersive-home #home{min-height:calc(100svh - 78px);padding-top:120px}
+body[data-page="home"] .immersive-home #home p{margin-top:16px}
+body[data-page="home"] .immersive-home #story{justify-content:center;background:linear-gradient(90deg,rgba(5,6,8,.95) 35%,rgba(5,6,8,.2))}
+body[data-page="home"] .immersive-home #story ol{list-style:none;padding:0;margin:6vh 0 0;max-width:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:22px}
+body[data-page="home"] .immersive-home #story li{border-top:1px solid #415a77;padding-top:16px}
+body[data-page="home"] .immersive-home #story li h3{font-size:clamp(16px,1.7vw,22px);color:#e0e1dd}
+body[data-page="home"] .immersive-home #story li p{font-size:12px;margin-top:10px}
+body[data-page="home"] .immersive-home #parts{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px;max-width:none}
+body[data-page="home"] .immersive-home #parts button{background:rgba(13,27,42,.86);color:#e0e1dd;border:1px solid rgba(119,141,169,.55);padding:10px 12px;font:10px "DM Mono",monospace;cursor:pointer}
+body[data-page="home"] .immersive-home #parts button[aria-pressed="true"]{border-color:#e0e1dd;color:#fff;box-shadow:0 0 18px rgba(224,225,221,.15)}
+body[data-page="home"] .immersive-home #news{display:block;min-height:100svh;max-width:none;padding:90px var(--pad) 96px;background:linear-gradient(180deg,rgba(13,27,42,.92),rgba(13,27,42,.98));text-shadow:none}
+body[data-page="home"] .immersive-home #news>*{max-width:none}
+body[data-page="home"] .immersive-home #news .news-heading h2{font-size:clamp(48px,7vw,88px);line-height:.88;text-transform:uppercase}
+body[data-page="home"] .immersive-home #news .news-heading h2 em{color:#aab8c5;font-style:normal}
+body[data-page="home"] .immersive-home #news .news-heading .arrow-link{font:10px "DM Mono",monospace;letter-spacing:.08em;text-transform:uppercase}
+body[data-page="home"] .immersive-home #news .news-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:17px}
+body[data-page="home"] .immersive-home #news .news-card{min-width:0;background:#1b263b;border:1px solid rgba(65,90,119,.75)}
+body[data-page="home"] .immersive-home #news .news-image{display:block;width:100%;height:clamp(180px,20vw,270px);position:relative;overflow:hidden;border:0;padding:0;text-align:left;background:#1b263b;cursor:pointer}
+body[data-page="home"] .immersive-home #news .article-cover{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+body[data-page="home"] .immersive-home #news .news-card h3{font-size:22px;line-height:1.1;text-transform:uppercase}
+body[data-page="home"] .immersive-home #news .article-title{background:none;border:0;padding:0;color:inherit;text-align:left;font:inherit;line-height:inherit;cursor:pointer}
+body[data-page="home"] .immersive-home #news .news-card>p{margin:0;color:#aeb9c4;font-size:11px}
+body[data-page="home"] .immersive-home #news .news-meta{color:#aab8c5}
+body[data-page="home"] .immersive-home #news .news-source{display:none!important}
+body[data-page="home"] #cut{position:fixed;inset:0;z-index:3;background:#0d1b2a;opacity:0;pointer-events:none}
+body[data-page="home"] .site-header{position:sticky;z-index:30;background:rgba(5,6,8,.82);border-color:rgba(119,141,169,.3);color:#e0e1dd}
+body[data-page="home"] .site-header .theme-toggle{border-color:rgba(119,141,169,.6);color:#e0e1dd}
+body[data-page="home"] .site-footer{position:relative;z-index:5;background:#0d1b2a}
+body[data-page="home"].light .site-header{background:rgba(224,225,221,.92);border-color:rgba(65,90,119,.4);color:#0d1b2a}
+body[data-page="home"].light .site-header .theme-toggle{border-color:#778da9;color:#0d1b2a}
+body[data-page="home"].light .site-header .menu-toggle span{background:#0d1b2a}
+body[data-page="home"].light .site-footer{background:#e0e1dd;color:#0d1b2a}
+@media(max-width:900px){body[data-page="home"] .immersive-home #news .news-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){body[data-page="home"] .immersive-home section{padding-left:20px;padding-right:20px}body[data-page="home"] .immersive-home section:not(#story,#news){background:linear-gradient(transparent 45%,rgba(5,6,8,.9) 70%)}body[data-page="home"] .immersive-home .tall{background:none!important}body[data-page="home"] .immersive-home .tall>div{background:rgba(5,6,8,.82);padding:14px}body[data-page="home"] #ov{display:none}body[data-page="home"] .immersive-home #story{background:linear-gradient(180deg,rgba(5,6,8,.45),rgba(5,6,8,.96))}body[data-page="home"] .immersive-home #news{padding:70px 20px}body[data-page="home"] .immersive-home #news .news-grid{grid-template-columns:1fr}body[data-page="home"] .immersive-home #news .news-image{height:220px}}
+@media(prefers-reduced-motion:reduce){body[data-page="home"] #load i{animation:none}body[data-page="home"] .immersive-home .cta{transition:none}}
+
+/* Keep the home loader inside its content area; the shared header and footer stay clear. */
+body[data-page="home"] .immersive-home{position:relative}
+body[data-page="home"] .immersive-home #load{position:absolute;inset:0 0 auto;height:min(720px,calc(100svh - 78px));z-index:20;background:rgba(5,6,8,.92);pointer-events:none;display:grid;place-content:center;gap:12px;text-align:center;transition:opacity 1.2s ease}
+body[data-page="home"] .site-header{background:var(--header);border-color:color-mix(in srgb,var(--line) 60%,transparent);color:var(--text)}
