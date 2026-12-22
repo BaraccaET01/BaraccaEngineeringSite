@@ -2,8 +2,9 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-supabase-api-version",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Max-Age": "86400",
 };
 
 const response = (body: unknown, status = 200) =>
@@ -78,7 +79,7 @@ Deno.serve(async (request) => {
     const users = usersPage.users;
     const ids = users.map((user) => user.id);
     const { data: profiles, error: profilesError } = ids.length
-      ? await admin.from("staff_profiles").select("id, full_name, role, active, created_at").in("id", ids)
+      ? await admin.from("staff_profiles").select("id, full_name, role, active, can_manage_sponsors, created_at").in("id", ids)
       : { data: [], error: null };
     if (profilesError) return response({ error: profilesError.message }, 400);
     const profileById = new Map((profiles || []).map((profile) => [profile.id, profile]));
@@ -86,7 +87,7 @@ Deno.serve(async (request) => {
       accounts: users.map((user) => ({
         id: user.id,
         email: user.email || "",
-        ...(profileById.get(user.id) || { full_name: "", role: "staff", active: false }),
+        ...(profileById.get(user.id) || { full_name: "", role: "staff", active: false, can_manage_sponsors: false }),
       })),
     });
   }
@@ -111,6 +112,7 @@ Deno.serve(async (request) => {
       full_name: fullName,
       role,
       active: true,
+      can_manage_sponsors: payload.can_manage_sponsors === true,
     });
     if (profileError) {
       await admin.auth.admin.deleteUser(created.user.id);
@@ -155,7 +157,12 @@ Deno.serve(async (request) => {
     const { error: authUpdateError } = await admin.auth.admin.updateUserById(id, authUpdate);
     if (authUpdateError) return response({ error: authUpdateError.message }, 400);
     const { error: profileUpdateError } = await admin.from("staff_profiles")
-      .update({ full_name: fullName, role, active })
+      .update({
+        full_name: fullName,
+        role,
+        active,
+        can_manage_sponsors: payload.can_manage_sponsors === true,
+      })
       .eq("id", id);
     if (profileUpdateError) return response({ error: profileUpdateError.message }, 400);
     return response({ ok: true });
