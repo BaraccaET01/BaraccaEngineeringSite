@@ -493,8 +493,39 @@
   document.querySelector('#cancel-article-edit').addEventListener('click', resetArticleForm);
 
   const callAdminFunction = async (payload) => {
-    const { data, error } = await supabaseClient.functions.invoke('admin-users', { body: payload });
-    if (error) throw new Error(data?.error || error.message || 'Funzione admin non raggiungibile.');
+    const invoke = () => supabaseClient.functions.invoke('admin-users', { body: payload });
+    let result = await invoke();
+    if (result.error?.context?.status === 401) {
+      const { data: sessionData } = await supabaseClient.auth.getSession();
+      if (sessionData.session) {
+        const { data: refreshed } = await supabaseClient.auth.refreshSession();
+        if (refreshed.session) result = await invoke();
+      }
+    }
+    const { data, error } = result;
+    if (error) {
+      let details = data?.error || '';
+      const status = error.context?.status;
+      if (!details && typeof error.context?.clone === 'function') {
+        try {
+          const responseBody = await error.context.clone().json();
+          details = responseBody?.error || responseBody?.message || '';
+        } catch (_) {
+          // Keep the HTTP status fallback below when the response has no JSON body.
+        }
+      }
+      if (status === 401) {
+        const { data: sessionData } = await supabaseClient.auth.getSession();
+        const hint = sessionData.session
+          ? 'Supabase non ha accettato il token: esci e accedi di nuovo. Se continua, controlla il deploy della funzione admin-users e verify_jwt=false.'
+          : 'La sessione staff è scaduta: accedi di nuovo.';
+        throw new Error(details ? `${details} (HTTP 401)` : hint);
+      }
+      if (status === 403 && !details) {
+        details = 'Account senza permesso admin attivo. Verifica che il tuo account sia ancora attivo e con ruolo Admin.';
+      }
+      throw new Error(details || `${error.message || 'Funzione admin non raggiungibile.'}${status ? ` (HTTP ${status})` : ''}`);
+    }
     if (data?.error) throw new Error(data.error);
     return data;
   };
@@ -593,16 +624,18 @@
     setStatus(globalStatus, editingAccountId ? 'Aggiorno l’account...' : 'Creo l’account...');
     try {
       const wasEditing = Boolean(editingAccountId);
-      await callAdminFunction(payload);
       const wasEditingSelf = editingAccountId === currentUser.id;
+      await callAdminFunction(payload);
       resetAccountForm();
       setStatus(globalStatus, wasEditing ? 'Account aggiornato.' : 'Account creato e pronto per l’accesso.', true);
-      await loadAccounts();
       if (wasEditingSelf) {
-        const { data: profile } = await supabaseClient.from('staff_profiles').select('id, full_name, role, active, can_manage_sponsors').eq('id', currentUser.id).maybeSingle();
-        if (!profile?.active) {
+        const { data: profile, error: profileError } = await supabaseClient.from('staff_profiles')
+          .select('id, full_name, role, active, can_manage_sponsors').eq('id', currentUser.id).maybeSingle();
+        if (profileError || !profile?.active) {
           await supabaseClient.auth.signOut();
-          setLoggedOut('Il tuo account admin è stato disattivato.');
+          setLoggedOut(profileError
+            ? 'Account aggiornato, ma non riesco a verificare il nuovo profilo. Accedi di nuovo.'
+            : 'Il tuo account è stato disattivato.');
           return;
         }
         currentProfile = profile;
@@ -612,6 +645,7 @@
         document.querySelector('#role-pill').textContent = profile.role === 'admin' ? 'ADMIN' : 'STAFF';
         document.querySelector('#staff-name').textContent = profile.full_name || currentUser.email;
       }
+      if (currentProfile?.role === 'admin') await loadAccounts();
     } catch (error) {
       setStatus(globalStatus, error.message);
     } finally {
