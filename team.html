@@ -1,9 +1,9 @@
- <!doctype html>
+<!doctype html>
 <html lang="it">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <script>(()=>{try{if(sessionStorage.getItem('bet-intro-seen'))return;sessionStorage.setItem('bet-intro-seen','1')}catch(e){return}const root=document.documentElement;root.classList.add('show-bet-intro');setTimeout(()=>root.classList.add('bet-intro-logo-in'),250);setTimeout(()=>root.classList.add('bet-intro-horse-out'),1800);setTimeout(()=>root.classList.add('bet-intro-leaving'),2200);setTimeout(()=>root.classList.remove('show-bet-intro','bet-intro-logo-in','bet-intro-horse-out','bet-intro-leaving'),3000)})();</script>
+  <script>(()=>{let seen=false;try{seen=sessionStorage.getItem('bet-intro-seen-v2')==='1'}catch(e){}if(seen)return;try{sessionStorage.setItem('bet-intro-seen-v2','1')}catch(e){}const root=document.documentElement;root.classList.add('show-bet-intro');setTimeout(()=>root.classList.add('bet-intro-logo-in'),250);setTimeout(()=>root.classList.add('bet-intro-horse-out'),1800);setTimeout(()=>root.classList.add('bet-intro-leaving'),2200);setTimeout(()=>root.classList.remove('show-bet-intro','bet-intro-logo-in','bet-intro-horse-out','bet-intro-leaving'),3000)})();</script>
   <style>
 html.show-bet-intro body::before,html.show-bet-intro body::after{content:"";position:fixed;z-index:9999;pointer-events:none;visibility:visible}
 html.show-bet-intro body::before{inset:0;background:#000000;opacity:1;transition:opacity .8s cubic-bezier(.22,.61,.36,1),visibility .8s}
@@ -30,7 +30,7 @@ html.bet-intro-leaving body::before,html.bet-intro-leaving body::after{opacity:0
     <nav class="main-nav" aria-label="Navigazione principale">
       <a data-page="home" href="index.html">Home</a><a data-page="chi-siamo" href="chi-siamo.html">Chi siamo</a><a data-page="team" href="team.html">Team</a><a data-page="sponsor" href="sponsor.html">Sponsor</a><a data-page="percorso" href="percorso.html">Percorso</a><a data-page="news" href="news.html">News</a><a data-page="contatti" href="contatti.html">Contatti</a>
     </nav>
-    <div class="header-actions"><button class="theme-toggle" type="button" aria-label="Attiva tema chiaro" title="Cambia tema"><span class="theme-icon" aria-hidden="true">☼</span><span class="theme-label">CHIARO</span></button><button class="menu-toggle" type="button" aria-label="Apri il menu" aria-expanded="false"><span></span><span></span></button></div>
+    <div class="header-actions"><button class="gp theme-toggle" type="button" role="switch" aria-checked="false" aria-label="Modalità scura" title="Cambia modalità"><span aria-hidden="true"></span></button><button class="menu-toggle" type="button" aria-label="Apri il menu" aria-expanded="false"><span></span><span></span></button></div>
   </header>
   <main id="main">
     <section class="section team-section" id="team">
@@ -64,6 +64,6 @@ html.bet-intro-leaving body::before,html.bet-intro-leaving body::after{opacity:0
       </div>
     </section>
   </main>
-  <footer class="site-footer"><div class="footer-top"><a class="footer-sponsor-logo" href="#top" aria-label="STEM Racing Italy"><img class="stem-racing-footer-logo" src="assets/stem-racing-italy-logo.png" alt="STEM Racing Italy"></a><nav aria-label="Navigazione footer"><a href="index.html#progetto">Il progetto</a><a href="sponsor.html#sponsor">Gli sponsor</a><a href="contatti.html#contatti">Contattaci</a><a href="percorso.html#percorso">Il percorso</a><a href="staff.html">Area staff</a></nav><div class="footer-contact"><a href="mailto:info@baraccaengineering.it">info@baraccaengineering.it ↗</a><div class="social-icons" aria-label="Canali social"><span><img src="assets/social-instagram.svg" alt="Instagram" title="Instagram"></span><span><img src="assets/social-linkedin.svg" alt="LinkedIn" title="LinkedIn"></span><span><img src="assets/social-tiktok.svg" alt="TikTok" title="TikTok"></span></div><span>CANALI SOCIAL BET</span></div></div><div class="footer-bottom"><span>© 2026 BET RACING TEAM. TUTTI I DIRITTI RISERVATI.</span><a href="#top">TORNA SU ↑</a><span>DESIGN & ENGINEERING / BET</span></div></footer>
+  <footer class="site-footer"><div class="footer-top"><a class="footer-sponsor-logo" href="#top" aria-label="STEM Racing Italy"><img class="stem-racing-footer-logo" src="assets/stem-racing-italy-logo.png" data-dark-src="assets/stem-racing-italy-logo.png" data-light-src="assets/stem-racing-italy-logo-dark.png" alt="STEM Racing Italy"></a><nav aria-label="Navigazione footer"><a href="index.html#progetto">Il progetto</a><a href="sponsor.html#sponsor">Gli sponsor</a><a href="contatti.html#contatti">Contattaci</a><a href="percorso.html#percorso">Il percorso</a><a href="staff.html">Area staff</a></nav><div class="footer-contact"><a href="mailto:info@baraccaengineering.it">info@baraccaengineering.it ↗</a><div class="social-icons" aria-label="Canali social"><span><img src="assets/social-instagram.svg" alt="Instagram" title="Instagram"></span><span><img src="assets/social-linkedin.svg" alt="LinkedIn" title="LinkedIn"></span><span><img src="assets/social-tiktok.svg" alt="TikTok" title="TikTok"></span></div><span>CANALI SOCIAL BET</span></div></div><div class="footer-bottom"><span>© 2026 BET RACING TEAM. TUTTI I DIRITTI RISERVATI.</span><a href="#top">TORNA SU ↑</a><span>DESIGN & ENGINEERING / BET</span></div></footer>
 </body>
 </html>
