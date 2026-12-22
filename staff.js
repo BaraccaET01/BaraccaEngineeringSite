@@ -7,7 +7,10 @@
   const configNote = document.querySelector('#config-note');
   const globalStatus = document.querySelector('#global-status');
   const adminPanel = document.querySelector('#admin-panel');
+  const sponsorPanel = document.querySelector('#sponsor-panel');
   const accountForm = document.querySelector('#account-form');
+  const sponsorForm = document.querySelector('#sponsor-form');
+  const sponsorStatus = document.querySelector('#sponsor-status');
   const articleBodyEditor = document.querySelector('#article-body-editor');
   const articleBodyValue = document.querySelector('#article-body-value');
   let supabaseClient = null;
@@ -15,6 +18,7 @@
   let currentProfile = null;
   let editingAccountId = null;
   let editingArticleId = null;
+  let editingSponsorId = null;
 
   const setStatus = (element, message = '', success = false) => {
     element.textContent = message;
@@ -96,7 +100,7 @@
 
   const checkActiveProfile = async (user) => {
     const { data: profile, error } = await supabaseClient
-      .from('staff_profiles').select('id, full_name, role, active').eq('id', user.id).maybeSingle();
+      .from('staff_profiles').select('id, full_name, role, active, can_manage_sponsors').eq('id', user.id).maybeSingle();
     if (error || !profile || !profile.active) {
       await supabaseClient.auth.signOut();
       setLoggedOut('Questo account non è abilitato all’area staff. Contatta l’amministratore BET.');
@@ -109,9 +113,11 @@
     document.querySelector('#staff-name').textContent = profile.full_name || user.email || 'staff';
     document.querySelector('#role-pill').textContent = profile.role === 'admin' ? 'ADMIN' : 'STAFF';
     adminPanel.hidden = profile.role !== 'admin';
+    sponsorPanel.hidden = profile.role !== 'admin' && profile.can_manage_sponsors !== true;
     document.querySelector('#article-form [name="created_at"]').value = today();
     setStatus(globalStatus, '');
     await loadArticles();
+    if (!sponsorPanel.hidden) await loadSponsors();
     if (profile.role === 'admin') await loadAccounts();
   };
 
@@ -168,6 +174,190 @@
     }
     data.forEach((article) => list.append(makeArticleRow(article)));
   };
+
+  const sponsorImageUrl = (imagePath) => imagePath
+    ? supabaseClient.storage.from('sponsor-images').getPublicUrl(imagePath).data.publicUrl
+    : '';
+  const canManageSponsors = () => currentProfile?.active === true &&
+    (currentProfile.role === 'admin' || currentProfile.can_manage_sponsors === true);
+  const sponsorTierLabel = (tier) => ({ main: 'MAIN', medium: 'PARTNER', low: 'MINOR' }[tier] || String(tier || '').toUpperCase());
+
+  const renderSponsorRow = (sponsor) => {
+    const row = document.createElement('article');
+    row.className = 'sponsor-admin-row';
+    const image = document.createElement('img');
+    image.src = sponsorImageUrl(sponsor.image_path);
+    image.alt = '';
+    image.loading = 'lazy';
+    const copy = document.createElement('div');
+    copy.className = 'sponsor-admin-copy';
+    const title = document.createElement('h3');
+    title.textContent = sponsor.name;
+    const details = document.createElement('p');
+    details.textContent = sponsorTierLabel(sponsor.tier) + ' · ' + (sponsor.active ? 'VISIBILE' : 'NASCOSTO') +
+      (sponsor.description ? ' · ' + sponsor.description : '');
+    copy.append(title, details);
+    const actions = document.createElement('div');
+    actions.className = 'row-actions';
+    const edit = document.createElement('button');
+    edit.type = 'button';
+    edit.className = 'ghost-button';
+    edit.textContent = 'Modifica';
+    edit.addEventListener('click', () => beginSponsorEdit(sponsor));
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'ghost-button danger-button';
+    remove.textContent = 'Elimina';
+    remove.addEventListener('click', () => deleteSponsor(sponsor));
+    actions.append(edit, remove);
+    row.append(image, copy, actions);
+    return row;
+  };
+
+  const loadSponsors = async () => {
+    const list = document.querySelector('#sponsor-list');
+    if (!list || !canManageSponsors()) return;
+    list.replaceChildren();
+    const { data, error } = await supabaseClient.from('sponsors')
+      .select('id, name, description, tier, image_path, website_url, sort_order, active')
+      .order('tier').order('sort_order').order('name');
+    if (error) {
+      list.textContent = 'Impossibile caricare gli sponsor: ' + error.message;
+      return;
+    }
+    if (!data?.length) {
+      list.textContent = 'Non ci sono ancora sponsor nel database.';
+      return;
+    }
+    data.forEach((sponsor) => list.append(renderSponsorRow(sponsor)));
+  };
+
+  const resetSponsorForm = () => {
+    editingSponsorId = null;
+    sponsorForm.reset();
+    sponsorForm.elements.tier.value = 'main';
+    sponsorForm.elements.sort_order.value = '0';
+    sponsorForm.elements.active.checked = true;
+    const preview = document.querySelector('#sponsor-image-preview');
+    preview.removeAttribute('src');
+    preview.hidden = true;
+    document.querySelector('#sponsor-image-hint').textContent = 'Il logo verrà caricato nello spazio immagini BET.';
+    document.querySelector('#sponsors-heading').textContent = 'Gestione sponsor';
+    document.querySelector('#sponsor-submit').innerHTML = 'Salva sponsor <span aria-hidden="true">↗</span>';
+    document.querySelector('#cancel-sponsor-edit').hidden = true;
+    setStatus(sponsorStatus, '');
+  };
+
+  const beginSponsorEdit = (sponsor) => {
+    editingSponsorId = sponsor.id;
+    sponsorForm.elements.name.value = sponsor.name || '';
+    sponsorForm.elements.tier.value = sponsor.tier || 'main';
+    sponsorForm.elements.description.value = sponsor.description || '';
+    sponsorForm.elements.website_url.value = sponsor.website_url || '';
+    sponsorForm.elements.sort_order.value = String(sponsor.sort_order || 0);
+    sponsorForm.elements.active.checked = sponsor.active === true;
+    sponsorForm.elements.image_file.value = '';
+    const preview = document.querySelector('#sponsor-image-preview');
+    preview.src = sponsorImageUrl(sponsor.image_path);
+    preview.hidden = !sponsor.image_path;
+    document.querySelector('#sponsor-image-hint').textContent = 'Logo attuale. Seleziona un file per sostituirlo.';
+    document.querySelector('#sponsors-heading').textContent = 'Modifica sponsor';
+    document.querySelector('#sponsor-submit').innerHTML = 'Salva modifiche <span aria-hidden="true">↗</span>';
+    document.querySelector('#cancel-sponsor-edit').hidden = false;
+    sponsorForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
+
+  const deleteSponsor = async (sponsor) => {
+    if (!canManageSponsors()) return;
+    if (!window.confirm('Eliminare «' + sponsor.name + '» e il suo logo?')) return;
+    setStatus(sponsorStatus, 'Elimino lo sponsor...');
+    const { error } = await supabaseClient.from('sponsors').delete().eq('id', sponsor.id);
+    if (error) {
+      setStatus(sponsorStatus, 'Sponsor non eliminato: ' + error.message);
+      return;
+    }
+    if (sponsor.image_path) await supabaseClient.storage.from('sponsor-images').remove([sponsor.image_path]);
+    if (editingSponsorId === sponsor.id) resetSponsorForm();
+    setStatus(sponsorStatus, 'Sponsor eliminato.', true);
+    await loadSponsors();
+  };
+
+  sponsorForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!canManageSponsors()) {
+      setStatus(sponsorStatus, 'Non hai il permesso di modificare gli sponsor.');
+      return;
+    }
+    const values = new FormData(sponsorForm);
+    const file = values.get('image_file');
+    const hasFile = file instanceof File && file.size > 0;
+    const currentRow = editingSponsorId
+      ? await supabaseClient.from('sponsors').select('image_path').eq('id', editingSponsorId).maybeSingle()
+      : { data: null, error: null };
+    if (currentRow.error) {
+      setStatus(sponsorStatus, 'Non riesco a leggere il logo corrente: ' + currentRow.error.message);
+      return;
+    }
+    if (!editingSponsorId && !hasFile) {
+      setStatus(sponsorStatus, 'Scegli il logo da caricare.');
+      return;
+    }
+    if (hasFile && (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 8 * 1024 * 1024)) {
+      setStatus(sponsorStatus, 'Usa un file PNG, JPG o WebP fino a 8 MB.');
+      return;
+    }
+    const previousPath = currentRow.data?.image_path || '';
+    let imagePath = previousPath;
+    let uploadedPath = '';
+    const submit = document.querySelector('#sponsor-submit');
+    submit.disabled = true;
+    setStatus(sponsorStatus, hasFile ? 'Carico il logo e salvo lo sponsor...' : 'Salvo lo sponsor...');
+    try {
+      if (hasFile) {
+        const safeName = file.name.normalize('NFKD').replace(/[^a-zA-Z0-9._-]+/g, '-').slice(-90) || 'logo';
+        const unique = window.crypto?.randomUUID ? window.crypto.randomUUID() : Date.now() + '-' + Math.random().toString(16).slice(2);
+        uploadedPath = currentUser.id + '/' + unique + '-' + safeName;
+        const { error: uploadError } = await supabaseClient.storage.from('sponsor-images').upload(uploadedPath, file, {
+          cacheControl: '3600', upsert: false, contentType: file.type,
+        });
+        if (uploadError) throw new Error('Logo non caricato: ' + uploadError.message);
+        imagePath = uploadedPath;
+      }
+      const sponsor = {
+        name: String(values.get('name') || '').trim(),
+        tier: String(values.get('tier') || 'main'),
+        description: String(values.get('description') || '').trim(),
+        website_url: String(values.get('website_url') || '').trim() || null,
+        sort_order: Math.max(0, Number.parseInt(String(values.get('sort_order') || '0'), 10) || 0),
+        active: values.get('active') === 'on',
+        image_path: imagePath,
+      };
+      const result = editingSponsorId
+        ? await supabaseClient.from('sponsors').update(sponsor).eq('id', editingSponsorId)
+        : await supabaseClient.from('sponsors').insert(sponsor);
+      if (result.error) throw new Error('Dati sponsor non salvati: ' + result.error.message);
+      if (uploadedPath && previousPath) await supabaseClient.storage.from('sponsor-images').remove([previousPath]);
+      resetSponsorForm();
+      setStatus(sponsorStatus, 'Sponsor salvato e aggiornato sul sito.', true);
+      await loadSponsors();
+    } catch (error) {
+      if (uploadedPath) await supabaseClient.storage.from('sponsor-images').remove([uploadedPath]);
+      setStatus(sponsorStatus, error.message || 'Errore durante il salvataggio dello sponsor.');
+    } finally {
+      submit.disabled = false;
+    }
+  });
+
+  document.querySelector('#refresh-sponsors').addEventListener('click', loadSponsors);
+  document.querySelector('#cancel-sponsor-edit').addEventListener('click', resetSponsorForm);
+  sponsorForm.elements.image_file.addEventListener('change', () => {
+    const file = sponsorForm.elements.image_file.files?.[0];
+    if (!file) return;
+    const preview = document.querySelector('#sponsor-image-preview');
+    preview.src = URL.createObjectURL(file);
+    preview.hidden = false;
+    document.querySelector('#sponsor-image-hint').textContent = file.name;
+  });
 
   const resetArticleForm = () => {
     editingArticleId = null;
@@ -318,7 +508,7 @@
     name.textContent = account.full_name || account.email;
     const role = document.createElement('span');
     role.className = 'role-tag';
-    role.textContent = String(account.role || 'staff').toUpperCase();
+    role.textContent = String(account.role || 'staff').toUpperCase() + (account.can_manage_sponsors ? ' · SPONSOR' : '');
     name.append(role);
     const email = document.createElement('p');
     email.textContent = account.email;
@@ -357,6 +547,7 @@
     accountForm.reset();
     accountForm.elements.role.value = 'staff';
     accountForm.elements.password.required = true;
+    accountForm.elements.can_manage_sponsors.checked = false;
     document.querySelector('#password-label').firstChild.textContent = 'Password iniziale';
     document.querySelector('#active-label').hidden = true;
     document.querySelector('#account-form-heading').textContent = 'Crea un account';
@@ -371,6 +562,7 @@
     accountForm.elements.password.value = '';
     accountForm.elements.password.required = false;
     accountForm.elements.role.value = account.role || 'staff';
+    accountForm.elements.can_manage_sponsors.checked = account.can_manage_sponsors === true;
     accountForm.elements.active.checked = account.active === true;
     document.querySelector('#password-label').firstChild.textContent = 'Nuova password (facoltativa)';
     document.querySelector('#active-label').hidden = false;
@@ -394,6 +586,7 @@
       password: String(values.get('password') || ''),
       role: String(values.get('role')),
       active: values.get('active') === 'on',
+      can_manage_sponsors: values.get('can_manage_sponsors') === 'on',
     };
     const submit = document.querySelector('#account-submit');
     submit.disabled = true;
@@ -406,7 +599,7 @@
       setStatus(globalStatus, wasEditing ? 'Account aggiornato.' : 'Account creato e pronto per l’accesso.', true);
       await loadAccounts();
       if (wasEditingSelf) {
-        const { data: profile } = await supabaseClient.from('staff_profiles').select('id, full_name, role, active').eq('id', currentUser.id).maybeSingle();
+        const { data: profile } = await supabaseClient.from('staff_profiles').select('id, full_name, role, active, can_manage_sponsors').eq('id', currentUser.id).maybeSingle();
         if (!profile?.active) {
           await supabaseClient.auth.signOut();
           setLoggedOut('Il tuo account admin è stato disattivato.');
@@ -414,6 +607,8 @@
         }
         currentProfile = profile;
         adminPanel.hidden = profile.role !== 'admin';
+        sponsorPanel.hidden = profile.role !== 'admin' && profile.can_manage_sponsors !== true;
+        if (!sponsorPanel.hidden) await loadSponsors();
         document.querySelector('#role-pill').textContent = profile.role === 'admin' ? 'ADMIN' : 'STAFF';
         document.querySelector('#staff-name').textContent = profile.full_name || currentUser.email;
       }
