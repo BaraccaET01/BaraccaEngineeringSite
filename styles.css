@@ -239,15 +239,14 @@ body{transition:background .4s,color .4s}
 body.light .sponsor-package-empty{border-color:rgba(65,90,119,.4);color:#415a77}
 body.light .sponsor-website{color:#1b263b}
 
-/* Sponsor: pacchetti affiancati e card in griglia orizzontale */
-.partner-packages{grid-template-columns:repeat(3,minmax(0,1fr));}
-.partner-packages:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
-.partner-package{scroll-snap-align:start}
+/* Sponsor: i tre pacchetti sono presentati in righe verticali */
+.partner-packages{grid-template-columns:minmax(0,1fr);overflow:visible;padding:0;scroll-snap-type:none;}
+.partner-package{grid-column:auto;scroll-snap-align:none}
 .partner-logos{grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));align-content:start}
 @media(max-width:900px){
-  .partner-packages{grid-template-columns:repeat(3,minmax(250px,1fr));overflow-x:auto;overscroll-behavior-inline:contain;padding:2px 2px 14px;scroll-snap-type:x mandatory;}
+  .partner-packages{grid-template-columns:minmax(0,1fr);overflow:visible;padding:0;scroll-snap-type:none;}
   .partner-package,.partner-package[data-tier=low]{grid-column:auto;}
 }
 @media(max-width:650px){
-  .partner-packages{grid-template-columns:repeat(3,minmax(255px,1fr));}
+  .partner-packages{grid-template-columns:minmax(0,1fr);}
 }
