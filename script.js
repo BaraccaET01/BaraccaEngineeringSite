@@ -1,38 +1,49 @@
 (() => {
-  const config = window.BET_SUPABASE_CONFIG || {};
-  const loginPanel = document.querySelector('#login-panel');
-  const dashboard = document.querySelector('#dashboard');
-  const loginForm = document.querySelector('#login-form');
-  const loginStatus = document.querySelector('#login-status');
-  const configNote = document.querySelector('#config-note');
-  const globalStatus = document.querySelector('#global-status');
-  const adminPanel = document.querySelector('#admin-panel');
-  const sponsorPanel = document.querySelector('#sponsor-panel');
-  const accountForm = document.querySelector('#account-form');
-  const sponsorForm = document.querySelector('#sponsor-form');
-  const sponsorStatus = document.querySelector('#sponsor-status');
-  const articleBodyEditor = document.querySelector('#article-body-editor');
-  const articleBodyValue = document.querySelector('#article-body-value');
-  let supabaseClient = null;
-  let currentUser = null;
-  let currentProfile = null;
-  let editingAccountId = null;
-  let editingArticleId = null;
-  let editingSponsorId = null;
-
-  const setStatus = (element, message = '', success = false) => {
-    element.textContent = message;
-    element.classList.toggle('success', success);
-  };
-  const today = () => {
-    const now = new Date();
-    return [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-');
-  };
-  const formatDate = (value) => {
-    if (!value) return '';
-    const date = new Date(value + 'T12:00:00');
-    return new Intl.DateTimeFormat('it-IT', { day: '2-digit', month: 'short', year: 'numeric' }).format(date).replace('.', '').toUpperCase();
-  };
+  const gtmId = window.BET_GTM_CONTAINER_ID || '';
+  const analyticsId = window.BET_GA_MEASUREMENT_ID || '';
+  if (/^GTM-[A-Z0-9]+$/i.test(gtmId) && /^G-[A-Z0-9]+$/i.test(analyticsId)) {
+    const consentKey = 'bet-analytics-consent-v1';
+    const readConsent = () => { try { return localStorage.getItem(consentKey); } catch (_) { return null; } };
+    const saveConsent = (choice) => { try { localStorage.setItem(consentKey, choice); } catch (_) {} };
+    let analyticsStarted = false;
+    const startAnalytics = () => {
+      if (analyticsStarted) return;
+      analyticsStarted = true;
+      window.dataLayer = window.dataLayer || [];
+      window.gtag = function(){ window.dataLayer.push(arguments); };
+      window.gtag('consent', 'default', { analytics_storage: 'denied', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' });
+      window.gtag('consent', 'update', { analytics_storage: 'granted', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' });
+      window.dataLayer.push({ bet_ga_measurement_id: analyticsId });
+      window.dataLayer.push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' });
+      const tag = document.createElement('script');
+      tag.async = true;
+      tag.src = 'https://www.googletagmanager.com/gtm.js?id=' + encodeURIComponent(gtmId);
+      document.head.append(tag);
+    };
+    const banner = document.createElement('aside');
+    banner.className = 'analytics-consent';
+    banner.setAttribute('role', 'dialog');
+    banner.setAttribute('aria-label', 'Preferenze di misurazione');
+    banner.hidden = true;
+    banner.innerHTML = '<div class="analytics-consent-copy"><span class="analytics-consent-kicker">PREFERENZE / PRIVACY</span><p>Possiamo usare Google Analytics per capire come viene usato il sito. Si attiva solo se scegli “Consenti”.</p><a class="analytics-policy-link" href="cookie-policy.html">Leggi la Cookie Policy ↗</a></div><div class="analytics-consent-actions"><button type="button" class="analytics-deny">Rifiuta</button><button type="button" class="analytics-accept">Consenti analytics</button></div>';
+    const settings = document.createElement('button');
+    settings.type = 'button';
+    settings.className = 'analytics-settings';
+    settings.textContent = 'Preferenze analytics';
+    settings.setAttribute('aria-label', 'Apri le preferenze analytics');
+    const openConsent = () => { banner.hidden = false; banner.querySelector('.analytics-accept').focus(); };
+    const closeConsent = () => { banner.hidden = true; settings.focus(); };
+    banner.querySelector('.analytics-accept').addEventListener('click', () => { saveConsent('granted'); closeConsent(); startAnalytics(); });
+    banner.querySelector('.analytics-deny').addEventListener('click', () => {
+      saveConsent('denied');
+      if (window.gtag) window.gtag('consent', 'update', { analytics_storage: 'denied', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' });
+      closeConsent();
+    });
+    settings.addEventListener('click', openConsent);
+    document.body.append(banner, settings);
+    if (readConsent() === 'granted') startAnalytics();
+    else if (!readConsent() && !location.pathname.endsWith('/cookie-policy.html') && location.pathname !== 'cookie-policy.html') openConsent();
+  }
   const cleanArticleHtml = (html) => {
     const allowed = new Set(['P', 'H2', 'H3', 'STRONG', 'B', 'EM', 'I', 'U', 'A', 'UL', 'OL', 'LI', 'BLOCKQUOTE', 'BR']);
     const parsed = new DOMParser().parseFromString(String(html || ''), 'text/html');
@@ -58,581 +69,537 @@
     };
     const output = document.createElement('div');
     Array.from(parsed.body.childNodes).forEach((node) => output.append(cleanNode(node)));
-    return output.innerHTML;
+    return output;
   };
-  const setLoggedOut = (message = '', success = false) => {
-    currentUser = null;
-    currentProfile = null;
-    loginPanel.hidden = false;
-    dashboard.hidden = true;
-    setStatus(loginStatus, message, success);
-  };
-  const hasConfig = config.url && !config.url.includes('YOUR-PROJECT') &&
-    config.publishableKey && !config.publishableKey.includes('REPLACE_WITH');
-  let validProjectUrl = false;
-  try {
-    const parsedUrl = new URL(config.url);
-    validProjectUrl = parsedUrl.protocol === 'https:' || parsedUrl.protocol === 'http:';
-  } catch (_) {
-    validProjectUrl = false;
-  }
-  if (!hasConfig || !validProjectUrl || !window.supabase?.createClient) {
-    configNote.hidden = false;
-    const message = !hasConfig
-      ? 'Completa staff-config.js con il Project URL e la chiave Publishable.'
-      : !validProjectUrl
-        ? 'Il Project URL non è valido: copia da Supabase l’URL completo che inizia con https://.'
-        : 'Client Supabase non caricato: controlla la connessione e ricarica la pagina.';
-    setStatus(loginStatus, message);
-    loginForm.querySelector('button').disabled = true;
-    return;
-  }
-  try {
-    supabaseClient = window.supabase.createClient(config.url, config.publishableKey, {
-      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+  // Archivio HTML di riserva: con Supabase configurato, Home e News usano solo il database.
+  const NEWS_ARTICLES = Array.from(document.querySelectorAll('.news-source .news-entry')).map((entry) => ({
+    id: entry.dataset.id || '',
+    title: entry.querySelector('[data-title]')?.textContent.trim() || '',
+    summary: entry.querySelector('[data-summary]')?.textContent.trim() || '',
+    createdAt: entry.dataset.date || '',
+    category: entry.dataset.category || '',
+    imageUrl: entry.dataset.image || '',
+    visual: entry.dataset.visual || 'car',
+    body: Array.from(entry.querySelectorAll('[data-body] p')).map((paragraph) => paragraph.textContent.trim())
+  }));
+
+  const BET_HISTORY = [
+    {
+      id: 'stem-racing-2025-2026',
+      year: 'A.S. 2025/2026',
+      type: 'RISULTATO',
+      title: '5° posto nella classifica generale',
+      imageUrl: 'https://lh3.googleusercontent.com/pw/AP1GczMGvbO3kT-x2hxdlOfQiJrxi1EUYmGyV6kt-OIhqKn3ldentl1AFOmlDWM-vJ3pkESyyw5bvVeS2SBKp4LcBo1LqS2Pu6Aq6CC-XSUefhdl_PPlhViUD4Ie0R_RZQBbX0Ag0kxqNr87OXkh7tlYnt5xBw=w1215-h911-s-no-gm?authuser=0',
+      event: 'Competizione STEM Racing',
+      result: 'Premio per la Miglior Ingegneria del Veicolo, assegnato dai giudici per la qualità della progettazione, la gestione dei pesi e lo sviluppo del pacchetto aerodinamico.'
+    }
+  ];
+
+  const body = document.body;
+  const themeButton = document.querySelector('.theme-toggle');
+  const themeMeta = document.querySelector('meta[name="theme-color"]');
+  const media = window.matchMedia('(prefers-color-scheme: light)');
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  const applyTheme = (theme, animate = false) => {
+    const dark = theme === 'dark';
+    const light = !dark;
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    body.classList.toggle('light', light);
+    document.querySelectorAll('.stem-racing-footer-logo[data-light-src]').forEach((logo) => {
+      logo.src = light ? logo.dataset.lightSrc : logo.dataset.darkSrc;
     });
-  } catch (error) {
-    configNote.hidden = false;
-    setStatus(loginStatus, 'Errore nella configurazione Supabase: ' + error.message);
-    loginForm.querySelector('button').disabled = true;
-    return;
+    themeButton.setAttribute('aria-checked', String(dark));
+    themeButton.setAttribute('aria-label', 'Modalità scura');
+    themeButton.title = dark ? 'Passa alla modalità chiara' : 'Passa alla modalità scura';
+    themeMeta.content = light ? '#e0e1dd' : '#0d1b2a';
+    if (animate) {
+      body.classList.remove('theme-switching');
+      void body.offsetWidth;
+      body.classList.add('theme-switching');
+      window.setTimeout(() => body.classList.remove('theme-switching'), 950);
+    }
+  };
+  let savedTheme = null;
+  try { savedTheme = localStorage.getItem('theme') || localStorage.getItem('bet-theme'); } catch (_) {}
+  applyTheme(savedTheme || (media.matches ? 'light' : 'dark'));
+  themeButton.addEventListener('click', () => {
+    const theme = themeButton.getAttribute('aria-checked') === 'true' ? 'light' : 'dark';
+    try { localStorage.setItem('theme', theme); localStorage.setItem('bet-theme', theme); } catch (_) {}
+    applyTheme(theme, true);
+  });
+  media.addEventListener('change', (event) => {
+    let hasSavedTheme = false;
+    try { hasSavedTheme = !!(localStorage.getItem('theme') || localStorage.getItem('bet-theme')); } catch (_) {}
+    if (!hasSavedTheme) applyTheme(event.matches ? 'light' : 'dark');
+  });
+
+  const menuButton = document.querySelector('.menu-toggle');
+  const nav = document.querySelector('.main-nav');
+  nav.querySelectorAll('[data-page]').forEach((link) => {
+    if (link.dataset.page === body.dataset.page) link.setAttribute('aria-current', 'page');
+  });
+  menuButton.addEventListener('click', () => {
+    const open = menuButton.getAttribute('aria-expanded') !== 'true';
+    menuButton.setAttribute('aria-expanded', String(open));
+    menuButton.setAttribute('aria-label', open ? 'Chiudi il menu' : 'Apri il menu');
+    nav.classList.toggle('is-open', open);
+  });
+  nav.querySelectorAll('a').forEach((link) => link.addEventListener('click', () => {
+    nav.classList.remove('is-open');
+    menuButton.setAttribute('aria-expanded', 'false');
+  }));
+
+  const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (char) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  })[char]);
+  const dateValue = (date) => Date.parse(date + 'T12:00:00Z');
+  const dateLabel = (date) => new Intl.DateTimeFormat('it-IT', {
+    day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC'
+  }).format(new Date(dateValue(date))).replace('.', '').toUpperCase();
+  const historyGrid = document.querySelector('.achievement-grid');
+  if (historyGrid && BET_HISTORY.length) {
+    const history = BET_HISTORY
+      .filter((item) => item.id && item.year && item.type && item.title)
+      .sort((a, b) => Number((String(b.year).match(/\d{4}/) || ['0'])[0]) - Number((String(a.year).match(/\d{4}/) || ['0'])[0]));
+    historyGrid.innerHTML = history.map((item) => {
+      const cover = item.imageUrl
+        ? '<img src="' + escapeHtml(item.imageUrl) + '" alt="" loading="lazy">'
+        : '<span class="achievement-cover-mark">BET</span>';
+      return '<article class="achievement-card"><div class="achievement-cover">' + cover + '</div><div class="achievement-card-copy"><span class="achievement-type">' + escapeHtml(item.type) + ' / ' + escapeHtml(item.year) + '</span><h4>' + escapeHtml(item.title) + '</h4><p>' + escapeHtml(item.event || '') + '</p><b>' + escapeHtml(item.result || '') + '</b></div></article>';
+    }).join('');
+  }
+  const sortNews = (articles) => articles
+    .filter((item) => item.id && item.title && item.createdAt && Number.isFinite(dateValue(item.createdAt)))
+    .sort((a, b) => dateValue(b.createdAt) - dateValue(a.createdAt));
+  const liveNewsConfig = window.BET_SUPABASE_CONFIG || {};
+  const liveNewsConfigured = Boolean(liveNewsConfig.url && !liveNewsConfig.url.includes('YOUR-PROJECT') && liveNewsConfig.publishableKey && !liveNewsConfig.publishableKey.includes('REPLACE_WITH'));
+  let liveNewsEmptyMessage = liveNewsConfigured ? 'Caricamento news dal database…' : 'Nuovi aggiornamenti dal garage arriveranno presto.';
+  let sortedNews = liveNewsConfigured ? [] : sortNews(NEWS_ARTICLES);
+  const visualMarkup = (visual) => {
+    if (visual === 'partner') return '<div class="news-graphic partner-graphic"><b>BET</b><span>×</span><b>+</b></div>';
+    if (visual === 'airflow') return '<div class="news-graphic airflow"><span></span><span></span><span></span><b>CFD</b></div>';
+    return '<div class="news-graphic car-graphic"><span>BET</span><i></i></div>';
+  };
+  const articleCard = (item, index) => {
+    const cover = item.imageUrl
+      ? '<img class="article-cover" src="' + escapeHtml(item.imageUrl) + '" alt="" loading="lazy">'
+      : visualMarkup(item.visual);
+    const visualClass = ['news-image-one', 'news-image-two', 'news-image-three'][index % 3];
+    return '<article class="news-card"><button class="news-image ' + visualClass + '" type="button" data-article-id="' + escapeHtml(item.id) + '" aria-label="Leggi: ' + escapeHtml(item.title) + '"><span class="news-category">' + escapeHtml(item.category || 'BET / NEWS') + '</span>' + cover + '<span class="news-open" aria-hidden="true">↗</span></button><div class="news-meta"><span>AGGIORNAMENTO TEAM</span><time datetime="' + escapeHtml(item.createdAt) + '">' + dateLabel(item.createdAt) + '</time></div><h3><button class="article-title" type="button" data-article-id="' + escapeHtml(item.id) + '">' + escapeHtml(item.title) + '</button></h3><p>' + escapeHtml(item.summary || '') + '</p></article>';
+  };
+  const renderNewsGrids = () => document.querySelectorAll('.news-grid').forEach((grid) => {
+    const items = body.dataset.page === 'news' ? sortedNews : sortedNews.slice(0, 3);
+    grid.innerHTML = items.map(articleCard).join('');
+    if (!items.length) grid.innerHTML = '<p class="news-empty">' + escapeHtml(liveNewsEmptyMessage) + '</p>';
+  });
+  renderNewsGrids();
+  if (body.dataset.page === 'home' && location.protocol !== 'file:' && !liveNewsConfigured) {
+    fetch('news.html', { cache: 'no-store' }).then((response) => {
+      if (!response.ok) throw new Error('Archivio News non disponibile');
+      return response.text();
+    }).then((html) => new DOMParser().parseFromString(html, 'text/html'))
+      .then((newsDocument) => {
+        const latest = Array.from(newsDocument.querySelectorAll('.news-source .news-entry')).map((entry) => ({
+          id: entry.dataset.id || '',
+          title: entry.querySelector('[data-title]')?.textContent.trim() || '',
+          summary: entry.querySelector('[data-summary]')?.textContent.trim() || '',
+          createdAt: entry.dataset.date || '',
+          category: entry.dataset.category || '',
+          imageUrl: entry.dataset.image || '',
+          visual: entry.dataset.visual || 'car',
+          body: Array.from(entry.querySelectorAll('[data-body] p')).map((paragraph) => paragraph.textContent.trim())
+        }));
+        if (latest.length) {
+          sortedNews = sortNews(latest);
+          renderNewsGrids();
+        }
+      }).catch(() => {});
   }
 
-  const checkActiveProfile = async (user) => {
-    const { data: profile, error } = await supabaseClient
-      .from('staff_profiles').select('id, full_name, role, active, can_manage_sponsors').eq('id', user.id).maybeSingle();
-    if (error || !profile || !profile.active) {
-      await supabaseClient.auth.signOut();
-      setLoggedOut('Questo account non è abilitato all’area staff. Contatta l’amministratore BET.');
-      return;
-    }
-    currentUser = user;
-    currentProfile = profile;
-    loginPanel.hidden = true;
-    dashboard.hidden = false;
-    document.querySelector('#staff-name').textContent = profile.full_name || user.email || 'staff';
-    document.querySelector('#role-pill').textContent = profile.role === 'admin' ? 'ADMIN' : 'STAFF';
-    adminPanel.hidden = profile.role !== 'admin';
-    sponsorPanel.hidden = profile.role !== 'admin' && profile.can_manage_sponsors !== true;
-    document.querySelector('#article-form [name="created_at"]').value = today();
-    setStatus(globalStatus, '');
-    await loadArticles();
-    if (!sponsorPanel.hidden) await loadSponsors();
-    if (profile.role === 'admin') await loadAccounts();
-  };
-
-  const makeArticleRow = (article) => {
-    const row = document.createElement('article');
-    row.className = 'article-row';
-    const copy = document.createElement('div');
-    copy.className = 'row-copy';
-    const title = document.createElement('h3');
-    title.textContent = article.title;
-    const summary = document.createElement('p');
-    summary.textContent = article.summary || '';
-    copy.append(title, summary);
-    const meta = document.createElement('div');
-    meta.className = 'row-meta';
-    const date = document.createElement('time');
-    date.textContent = formatDate(article.created_at);
-    const state = document.createElement('span');
-    state.className = 'publish-state';
-    state.textContent = article.published ? 'PUBBLICATO' : 'BOZZA';
-    meta.append(date, state);
-    const actions = document.createElement('div');
-    actions.className = 'row-actions';
-    if (currentProfile?.role === 'admin' || article.author_id === currentUser?.id) {
-      const edit = document.createElement('button');
-      edit.type = 'button';
-      edit.className = 'ghost-button';
-      edit.textContent = 'Modifica';
-      edit.addEventListener('click', () => beginArticleEdit(article));
-      const remove = document.createElement('button');
-      remove.type = 'button';
-      remove.className = 'ghost-button danger-button';
-      remove.textContent = 'Elimina';
-      remove.addEventListener('click', () => deleteArticle(article));
-      actions.append(edit, remove);
-    }
-    row.append(copy, meta, actions);
-    return row;
-  };
-
-  const loadArticles = async () => {
-    const list = document.querySelector('#article-list');
-    list.replaceChildren();
-    const { data, error } = await supabaseClient.from('articles')
-      .select('id, slug, title, summary, body, category, image_url, created_at, published, author_id')
-      .order('created_at', { ascending: false }).limit(100);
-    if (error) {
-      list.textContent = 'Non riesco a caricare gli articoli: ' + error.message;
-      return;
-    }
-    if (!data.length) {
-      list.textContent = 'Non ci sono ancora articoli salvati nel database.';
-      return;
-    }
-    data.forEach((article) => list.append(makeArticleRow(article)));
-  };
-
-  const sponsorImageUrl = (imagePath) => imagePath
-    ? supabaseClient.storage.from('sponsor-images').getPublicUrl(imagePath).data.publicUrl
-    : '';
-  const canManageSponsors = () => currentProfile?.active === true &&
-    (currentProfile.role === 'admin' || currentProfile.can_manage_sponsors === true);
-  const sponsorTierLabel = (tier) => ({ main: 'MAIN', medium: 'PARTNER', low: 'MINOR' }[tier] || String(tier || '').toUpperCase());
-
-  const renderSponsorRow = (sponsor) => {
-    const row = document.createElement('article');
-    row.className = 'sponsor-admin-row';
-    const image = document.createElement('img');
-    image.src = sponsorImageUrl(sponsor.image_path);
-    image.alt = '';
-    image.loading = 'lazy';
-    const copy = document.createElement('div');
-    copy.className = 'sponsor-admin-copy';
-    const title = document.createElement('h3');
-    title.textContent = sponsor.name;
-    const details = document.createElement('p');
-    details.textContent = sponsorTierLabel(sponsor.tier) + ' · ' + (sponsor.active ? 'VISIBILE' : 'NASCOSTO') +
-      (sponsor.description ? ' · ' + sponsor.description : '');
-    copy.append(title, details);
-    const actions = document.createElement('div');
-    actions.className = 'row-actions';
-    const edit = document.createElement('button');
-    edit.type = 'button';
-    edit.className = 'ghost-button';
-    edit.textContent = 'Modifica';
-    edit.addEventListener('click', () => beginSponsorEdit(sponsor));
-    const remove = document.createElement('button');
-    remove.type = 'button';
-    remove.className = 'ghost-button danger-button';
-    remove.textContent = 'Elimina';
-    remove.addEventListener('click', () => deleteSponsor(sponsor));
-    actions.append(edit, remove);
-    row.append(image, copy, actions);
-    return row;
-  };
-
-  const loadSponsors = async () => {
-    const list = document.querySelector('#sponsor-list');
-    if (!list || !canManageSponsors()) return;
-    list.replaceChildren();
-    const { data, error } = await supabaseClient.from('sponsors')
-      .select('id, name, description, tier, image_path, website_url, sort_order, active')
-      .order('tier').order('sort_order').order('name');
-    if (error) {
-      list.textContent = 'Impossibile caricare gli sponsor: ' + error.message;
-      return;
-    }
-    if (!data?.length) {
-      list.textContent = 'Non ci sono ancora sponsor nel database.';
-      return;
-    }
-    data.forEach((sponsor) => list.append(renderSponsorRow(sponsor)));
-  };
-
-  const resetSponsorForm = () => {
-    editingSponsorId = null;
-    sponsorForm.reset();
-    sponsorForm.elements.tier.value = 'main';
-    sponsorForm.elements.sort_order.value = '0';
-    sponsorForm.elements.active.checked = true;
-    const preview = document.querySelector('#sponsor-image-preview');
-    preview.removeAttribute('src');
-    preview.hidden = true;
-    document.querySelector('#sponsor-image-hint').textContent = 'Il logo verrà caricato nello spazio immagini BET.';
-    document.querySelector('#sponsors-heading').textContent = 'Gestione sponsor';
-    document.querySelector('#sponsor-submit').innerHTML = 'Salva sponsor <span aria-hidden="true">↗</span>';
-    document.querySelector('#cancel-sponsor-edit').hidden = true;
-    setStatus(sponsorStatus, '');
-  };
-
-  const beginSponsorEdit = (sponsor) => {
-    editingSponsorId = sponsor.id;
-    sponsorForm.elements.name.value = sponsor.name || '';
-    sponsorForm.elements.tier.value = sponsor.tier || 'main';
-    sponsorForm.elements.description.value = sponsor.description || '';
-    sponsorForm.elements.website_url.value = sponsor.website_url || '';
-    sponsorForm.elements.sort_order.value = String(sponsor.sort_order || 0);
-    sponsorForm.elements.active.checked = sponsor.active === true;
-    sponsorForm.elements.image_file.value = '';
-    const preview = document.querySelector('#sponsor-image-preview');
-    preview.src = sponsorImageUrl(sponsor.image_path);
-    preview.hidden = !sponsor.image_path;
-    document.querySelector('#sponsor-image-hint').textContent = 'Logo attuale. Seleziona un file per sostituirlo.';
-    document.querySelector('#sponsors-heading').textContent = 'Modifica sponsor';
-    document.querySelector('#sponsor-submit').innerHTML = 'Salva modifiche <span aria-hidden="true">↗</span>';
-    document.querySelector('#cancel-sponsor-edit').hidden = false;
-    sponsorForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  };
-
-  const deleteSponsor = async (sponsor) => {
-    if (!canManageSponsors()) return;
-    if (!window.confirm('Eliminare «' + sponsor.name + '» e il suo logo?')) return;
-    setStatus(sponsorStatus, 'Elimino lo sponsor...');
-    const { error } = await supabaseClient.from('sponsors').delete().eq('id', sponsor.id);
-    if (error) {
-      setStatus(sponsorStatus, 'Sponsor non eliminato: ' + error.message);
-      return;
-    }
-    if (sponsor.image_path) await supabaseClient.storage.from('sponsor-images').remove([sponsor.image_path]);
-    if (editingSponsorId === sponsor.id) resetSponsorForm();
-    setStatus(sponsorStatus, 'Sponsor eliminato.', true);
-    await loadSponsors();
-  };
-
-  sponsorForm.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    if (!canManageSponsors()) {
-      setStatus(sponsorStatus, 'Non hai il permesso di modificare gli sponsor.');
-      return;
-    }
-    const values = new FormData(sponsorForm);
-    const file = values.get('image_file');
-    const hasFile = file instanceof File && file.size > 0;
-    const currentRow = editingSponsorId
-      ? await supabaseClient.from('sponsors').select('image_path').eq('id', editingSponsorId).maybeSingle()
-      : { data: null, error: null };
-    if (currentRow.error) {
-      setStatus(sponsorStatus, 'Non riesco a leggere il logo corrente: ' + currentRow.error.message);
-      return;
-    }
-    if (!editingSponsorId && !hasFile) {
-      setStatus(sponsorStatus, 'Scegli il logo da caricare.');
-      return;
-    }
-    if (hasFile && (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 8 * 1024 * 1024)) {
-      setStatus(sponsorStatus, 'Usa un file PNG, JPG o WebP fino a 8 MB.');
-      return;
-    }
-    const previousPath = currentRow.data?.image_path || '';
-    let imagePath = previousPath;
-    let uploadedPath = '';
-    const submit = document.querySelector('#sponsor-submit');
-    submit.disabled = true;
-    setStatus(sponsorStatus, hasFile ? 'Carico il logo e salvo lo sponsor...' : 'Salvo lo sponsor...');
-    try {
-      if (hasFile) {
-        const safeName = file.name.normalize('NFKD').replace(/[^a-zA-Z0-9._-]+/g, '-').slice(-90) || 'logo';
-        const unique = window.crypto?.randomUUID ? window.crypto.randomUUID() : Date.now() + '-' + Math.random().toString(16).slice(2);
-        uploadedPath = currentUser.id + '/' + unique + '-' + safeName;
-        const { error: uploadError } = await supabaseClient.storage.from('sponsor-images').upload(uploadedPath, file, {
-          cacheControl: '3600', upsert: false, contentType: file.type,
-        });
-        if (uploadError) throw new Error('Logo non caricato: ' + uploadError.message);
-        imagePath = uploadedPath;
-      }
-      const sponsor = {
-        name: String(values.get('name') || '').trim(),
-        tier: String(values.get('tier') || 'main'),
-        description: String(values.get('description') || '').trim(),
-        website_url: String(values.get('website_url') || '').trim() || null,
-        sort_order: Math.max(0, Number.parseInt(String(values.get('sort_order') || '0'), 10) || 0),
-        active: values.get('active') === 'on',
-        image_path: imagePath,
-      };
-      const result = editingSponsorId
-        ? await supabaseClient.from('sponsors').update(sponsor).eq('id', editingSponsorId)
-        : await supabaseClient.from('sponsors').insert(sponsor);
-      if (result.error) throw new Error('Dati sponsor non salvati: ' + result.error.message);
-      if (uploadedPath && previousPath) await supabaseClient.storage.from('sponsor-images').remove([previousPath]);
-      resetSponsorForm();
-      setStatus(sponsorStatus, 'Sponsor salvato e aggiornato sul sito.', true);
-      await loadSponsors();
-    } catch (error) {
-      if (uploadedPath) await supabaseClient.storage.from('sponsor-images').remove([uploadedPath]);
-      setStatus(sponsorStatus, error.message || 'Errore durante il salvataggio dello sponsor.');
-    } finally {
-      submit.disabled = false;
-    }
-  });
-
-  document.querySelector('#refresh-sponsors').addEventListener('click', loadSponsors);
-  document.querySelector('#cancel-sponsor-edit').addEventListener('click', resetSponsorForm);
-  sponsorForm.elements.image_file.addEventListener('change', () => {
-    const file = sponsorForm.elements.image_file.files?.[0];
-    if (!file) return;
-    const preview = document.querySelector('#sponsor-image-preview');
-    preview.src = URL.createObjectURL(file);
-    preview.hidden = false;
-    document.querySelector('#sponsor-image-hint').textContent = file.name;
-  });
-
-  const resetArticleForm = () => {
-    editingArticleId = null;
-    const form = document.querySelector('#article-form');
-    form.reset();
-    articleBodyEditor.innerHTML = '';
-    articleBodyValue.value = '';
-    form.elements.created_at.value = today();
-    form.elements.category.value = 'BET / NEWS';
-    form.elements.published.checked = true;
-    document.querySelector('#article-heading').textContent = 'Nuovo articolo';
-    document.querySelector('#article-submit').innerHTML = 'Pubblica articolo <span aria-hidden="true">↗</span>';
-    document.querySelector('#cancel-article-edit').hidden = true;
-  };
-
-  const beginArticleEdit = (article) => {
-    editingArticleId = article.id;
-    const form = document.querySelector('#article-form');
-    form.elements.title.value = article.title || '';
-    form.elements.created_at.value = article.created_at || today();
-    form.elements.category.value = article.category || 'BET / NEWS';
-    form.elements.image_url.value = article.image_url || '';
-    form.elements.summary.value = article.summary || '';
-    const rawBody = article.body || '';
-    articleBodyEditor.innerHTML = cleanArticleHtml(/<\/?[a-z][\s\S]*>/i.test(rawBody)
-      ? rawBody
-      : rawBody.split(/\n\s*\n/).map((part) => '<p>' + part.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>') + '</p>').join(''));
-    articleBodyValue.value = articleBodyEditor.innerHTML;
-    form.elements.published.checked = article.published === true;
-    document.querySelector('#article-heading').textContent = 'Modifica articolo';
-    document.querySelector('#article-submit').innerHTML = 'Salva modifiche <span aria-hidden="true">↗</span>';
-    document.querySelector('#cancel-article-edit').hidden = false;
-    form.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  };
-
-  const deleteArticle = async (article) => {
-    if (!window.confirm('Eliminare l’articolo «' + article.title + '»? L’operazione non si può annullare.')) return;
-    setStatus(globalStatus, 'Elimino l’articolo...');
-    const { error } = await supabaseClient.from('articles').delete().eq('id', article.id);
-    if (error) {
-      setStatus(globalStatus, 'Articolo non eliminato: ' + error.message);
-      return;
-    }
-    if (editingArticleId === article.id) resetArticleForm();
-    setStatus(globalStatus, 'Articolo eliminato.', true);
-    await loadArticles();
-  };
-
-  const slugify = (value) => value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 70) || 'articolo';
-
-  loginForm.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    if (!supabaseClient) {
-      setStatus(loginStatus, 'Connessione a Supabase non pronta. Ricarica la pagina e riprova.');
-      return;
-    }
-    setStatus(loginStatus, 'Verifica accesso...');
-    const values = new FormData(loginForm);
-    const { data, error } = await supabaseClient.auth.signInWithPassword({
-      email: String(values.get('email')).trim(),
-      password: String(values.get('password')),
+  if (liveNewsConfigured && window.supabase?.createClient) {
+    const publicNewsClient = window.supabase.createClient(liveNewsConfig.url, liveNewsConfig.publishableKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
     });
-    if (error) {
-      setStatus(loginStatus, 'Accesso non riuscito. Controlla email e password.');
-      return;
-    }
-    await checkActiveProfile(data.user);
-  });
-
-  document.querySelector('#article-form').addEventListener('submit', async (event) => {
-    event.preventDefault();
-    if (!currentUser) return;
-    const form = event.currentTarget;
-    articleBodyValue.value = cleanArticleHtml(articleBodyEditor.innerHTML);
-    if (!articleBodyEditor.innerText.trim()) {
-      setStatus(globalStatus, 'Scrivi il testo dell’articolo prima di pubblicarlo.');
-      return;
-    }
-    const values = new FormData(form);
-    const imageUrl = String(values.get('image_url') || '').trim();
-    if (imageUrl && !/^https?:\/\//i.test(imageUrl)) {
-      setStatus(globalStatus, 'Il link immagine deve iniziare con https:// o http://.');
-      return;
-    }
-    const title = String(values.get('title')).trim();
-    const article = {
-      slug: slugify(title) + '-' + Date.now().toString(36),
-      title,
-      summary: String(values.get('summary')).trim(),
-      body: String(values.get('body')).trim(),
-      category: String(values.get('category')).trim() || 'BET / NEWS',
-      image_url: imageUrl || null,
-      created_at: String(values.get('created_at')),
-      published: values.get('published') === 'on',
-      author_id: currentUser.id,
-    };
-    const submit = form.querySelector('[type="submit"]');
-    submit.disabled = true;
-    setStatus(globalStatus, 'Salvo l’articolo...');
-    const { author_id: _authorId, ...articleFields } = article;
-    const result = editingArticleId
-      ? await supabaseClient.from('articles').update(articleFields).eq('id', editingArticleId)
-      : await supabaseClient.from('articles').insert(article);
-    submit.disabled = false;
-    if (result.error) {
-      setStatus(globalStatus, 'Articolo non salvato: ' + result.error.message);
-      return;
-    }
-    const wasEditing = Boolean(editingArticleId);
-    resetArticleForm();
-    setStatus(globalStatus, wasEditing ? 'Articolo aggiornato.' : 'Articolo salvato. Le pagine News e Home si aggiornano dal database.', true);
-    await loadArticles();
-  });
-
-  articleBodyEditor.addEventListener('input', () => { articleBodyValue.value = articleBodyEditor.innerHTML; });
-  document.querySelectorAll('.format-toolbar [data-format]').forEach((button) => {
-    button.addEventListener('mousedown', (event) => event.preventDefault());
-    button.addEventListener('click', () => {
-      const command = button.dataset.format;
-      let value = button.dataset.value || null;
-      if (command === 'createLink') {
-        value = window.prompt('Incolla il link (https://...)');
-        if (!value) return;
-        if (!/^(https?:\/\/|mailto:)/i.test(value)) value = 'https://' + value;
-      }
-      articleBodyEditor.focus();
-      document.execCommand(command, false, value);
-      articleBodyValue.value = articleBodyEditor.innerHTML;
-    });
-  });
-  document.querySelector('#refresh-articles').addEventListener('click', loadArticles);
-  document.querySelector('#cancel-article-edit').addEventListener('click', resetArticleForm);
-
-  const callAdminFunction = async (payload) => {
-    const { data, error } = await supabaseClient.functions.invoke('admin-users', { body: payload });
-    if (error) throw new Error(data?.error || error.message || 'Funzione admin non raggiungibile.');
-    if (data?.error) throw new Error(data.error);
-    return data;
-  };
-
-  const renderAccount = (account) => {
-    const row = document.createElement('article');
-    row.className = 'account-row';
-    const copy = document.createElement('div');
-    copy.className = 'row-copy';
-    const name = document.createElement('h3');
-    name.textContent = account.full_name || account.email;
-    const role = document.createElement('span');
-    role.className = 'role-tag';
-    role.textContent = String(account.role || 'staff').toUpperCase() + (account.can_manage_sponsors ? ' · SPONSOR' : '');
-    name.append(role);
-    const email = document.createElement('p');
-    email.textContent = account.email;
-    const status = document.createElement('small');
-    const dot = document.createElement('span');
-    dot.className = 'active-dot' + (account.active ? '' : ' off');
-    status.append(dot, document.createTextNode(account.active ? 'ATTIVO' : 'DISATTIVATO'));
-    copy.append(name, email, status);
-    const edit = document.createElement('button');
-    edit.type = 'button';
-    edit.className = 'ghost-button';
-    edit.textContent = 'Modifica';
-    edit.addEventListener('click', () => beginAccountEdit(account));
-    row.append(copy, edit);
-    return row;
-  };
-
-  const loadAccounts = async () => {
-    const list = document.querySelector('#account-list');
-    list.replaceChildren();
-    try {
-      const { accounts } = await callAdminFunction({ action: 'list' });
-      if (!accounts?.length) {
-        list.textContent = 'Nessun account trovato.';
+    const refreshLiveNews = async () => {
+      const { data, error } = await publicNewsClient.from('articles')
+        .select('id, slug, title, summary, body, category, image_url, created_at, published')
+        .eq('published', true).order('created_at', { ascending: false }).limit(100);
+      if (error) {
+        sortedNews = [];
+        liveNewsEmptyMessage = 'Impossibile caricare le news dal database. Riprova più tardi.';
+        renderNewsGrids();
         return;
       }
-      accounts.sort((a, b) => String(a.full_name || a.email).localeCompare(String(b.full_name || b.email), 'it'));
-      accounts.forEach((account) => list.append(renderAccount(account)));
-    } catch (error) {
-      list.textContent = 'Impossibile caricare gli account: ' + error.message;
-    }
-  };
-
-  const resetAccountForm = () => {
-    editingAccountId = null;
-    accountForm.reset();
-    accountForm.elements.role.value = 'staff';
-    accountForm.elements.password.required = true;
-    accountForm.elements.can_manage_sponsors.checked = false;
-    document.querySelector('#password-label').firstChild.textContent = 'Password iniziale';
-    document.querySelector('#active-label').hidden = true;
-    document.querySelector('#account-form-heading').textContent = 'Crea un account';
-    document.querySelector('#account-submit').innerHTML = 'Crea account <span aria-hidden="true">↗</span>';
-    document.querySelector('#cancel-account-edit').hidden = true;
-  };
-
-  const beginAccountEdit = (account) => {
-    editingAccountId = account.id;
-    accountForm.elements.full_name.value = account.full_name || '';
-    accountForm.elements.email.value = account.email || '';
-    accountForm.elements.password.value = '';
-    accountForm.elements.password.required = false;
-    accountForm.elements.role.value = account.role || 'staff';
-    accountForm.elements.can_manage_sponsors.checked = account.can_manage_sponsors === true;
-    accountForm.elements.active.checked = account.active === true;
-    document.querySelector('#password-label').firstChild.textContent = 'Nuova password (facoltativa)';
-    document.querySelector('#active-label').hidden = false;
-    document.querySelector('#account-form-heading').textContent = 'Modifica account';
-    document.querySelector('#account-submit').innerHTML = 'Salva modifiche <span aria-hidden="true">↗</span>';
-    document.querySelector('#cancel-account-edit').hidden = false;
-    accountForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  };
-
-  document.querySelector('#cancel-account-edit').addEventListener('click', resetAccountForm);
-  document.querySelector('#refresh-accounts').addEventListener('click', loadAccounts);
-  accountForm.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    if (currentProfile?.role !== 'admin') return;
-    const values = new FormData(accountForm);
-    const payload = {
-      action: editingAccountId ? 'update' : 'create',
-      id: editingAccountId,
-      full_name: String(values.get('full_name')).trim(),
-      email: String(values.get('email')).trim(),
-      password: String(values.get('password') || ''),
-      role: String(values.get('role')),
-      active: values.get('active') === 'on',
-      can_manage_sponsors: values.get('can_manage_sponsors') === 'on',
+      const liveArticles = (data || []).map((item) => ({
+          id: item.id,
+          title: item.title,
+          summary: item.summary || '',
+          createdAt: item.created_at,
+          category: item.category || 'BET / NEWS',
+          imageUrl: item.image_url || '',
+          visual: 'car',
+          body: String(item.body || ''),
+      }));
+      sortedNews = sortNews(liveArticles);
+      liveNewsEmptyMessage = sortedNews.length ? '' : 'Nessuna news pubblicata al momento.';
+      renderNewsGrids();
     };
-    const submit = document.querySelector('#account-submit');
-    submit.disabled = true;
-    setStatus(globalStatus, editingAccountId ? 'Aggiorno l’account...' : 'Creo l’account...');
-    try {
-      const wasEditing = Boolean(editingAccountId);
-      await callAdminFunction(payload);
-      const wasEditingSelf = editingAccountId === currentUser.id;
-      resetAccountForm();
-      setStatus(globalStatus, wasEditing ? 'Account aggiornato.' : 'Account creato e pronto per l’accesso.', true);
-      await loadAccounts();
-      if (wasEditingSelf) {
-        const { data: profile } = await supabaseClient.from('staff_profiles').select('id, full_name, role, active, can_manage_sponsors').eq('id', currentUser.id).maybeSingle();
-        if (!profile?.active) {
-          await supabaseClient.auth.signOut();
-          setLoggedOut('Il tuo account admin è stato disattivato.');
+    refreshLiveNews().catch(() => {
+      sortedNews = [];
+      liveNewsEmptyMessage = 'Impossibile caricare le news dal database. Riprova più tardi.';
+      renderNewsGrids();
+    });
+    publicNewsClient.channel('bet-published-news')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'articles' }, refreshLiveNews)
+      .subscribe();
+  } else if (liveNewsConfigured) {
+    sortedNews = [];
+    liveNewsEmptyMessage = 'Client Supabase non caricato. Riprova più tardi.';
+    renderNewsGrids();
+  }
+
+  const sponsorPackages = document.querySelector('#sponsor-packages');
+  if (sponsorPackages) {
+    let sponsorStorageClient = null;
+    const sponsorTiers = [
+      { key: 'main', label: 'MAIN' },
+      { key: 'medium', label: 'PARTNER' },
+      { key: 'low', label: 'MINOR' },
+    ];
+    const renderSponsors = (sponsors, emptyText = 'Nessun partner in questo pacchetto al momento.') => {
+      sponsorPackages.replaceChildren();
+      sponsorTiers.forEach((tier) => {
+        const section = document.createElement('section');
+        section.className = 'partner-package';
+        section.dataset.tier = tier.key;
+        const heading = document.createElement('div');
+        heading.className = 'partner-package-heading';
+        const title = document.createElement('h3');
+        title.textContent = tier.label;
+        heading.append(title);
+        const list = document.createElement('div');
+        list.className = 'partner-logos';
+        const items = sponsors.filter((sponsor) => sponsor.tier === tier.key);
+        if (!items.length) {
+          const empty = document.createElement('p');
+          empty.className = 'sponsor-package-empty';
+          empty.textContent = emptyText;
+          list.append(empty);
+        } else {
+          items.forEach((sponsor) => {
+            const card = document.createElement('article');
+            card.className = 'sponsor-card';
+            const trigger = document.createElement('button');
+            trigger.type = 'button';
+            trigger.className = 'sponsor-card-trigger';
+            trigger.setAttribute('aria-expanded', 'false');
+            trigger.setAttribute('aria-label', 'Mostra informazioni su ' + sponsor.name);
+            const frame = document.createElement('span');
+            frame.className = 'sponsor-logo-frame';
+            const image = document.createElement('img');
+            image.className = 'partner-logo-image';
+            image.src = publicSponsorImageUrl(sponsor.image_path);
+            image.alt = 'Logo ' + sponsor.name;
+            image.loading = 'lazy';
+            frame.append(image);
+            trigger.append(frame);
+            const info = document.createElement('div');
+            info.className = 'sponsor-card-info';
+            const tierLabel = document.createElement('span');
+            tierLabel.textContent = tier.label.toUpperCase() + ' SPONSOR';
+            const name = document.createElement('h4');
+            name.textContent = sponsor.name;
+            const description = document.createElement('p');
+            description.textContent = sponsor.description || '';
+            info.append(tierLabel, name, description);
+            if (sponsor.website_url) {
+              const website = document.createElement('a');
+              website.className = 'sponsor-website';
+              website.href = sponsor.website_url;
+              website.target = '_blank';
+              website.rel = 'noopener noreferrer';
+              website.textContent = 'Visita il sito ↗';
+              info.append(website);
+            }
+            trigger.addEventListener('click', () => {
+              const open = !card.classList.contains('is-open');
+              sponsorPackages.querySelectorAll('.sponsor-card.is-open').forEach((openCard) => {
+                openCard.classList.remove('is-open');
+                openCard.querySelector('.sponsor-card-trigger')?.setAttribute('aria-expanded', 'false');
+              });
+              card.classList.toggle('is-open', open);
+              trigger.setAttribute('aria-expanded', String(open));
+            });
+            card.append(trigger, info);
+            list.append(card);
+          });
+        }
+        section.append(heading, list);
+        sponsorPackages.append(section);
+      });
+      sponsorPackages.setAttribute('aria-busy', 'false');
+    };
+    const publicSponsorImageUrl = (imagePath) => {
+      return sponsorStorageClient?.storage.from('sponsor-images').getPublicUrl(imagePath).data.publicUrl || '';
+    };
+    if (!liveNewsConfigured || !window.supabase?.createClient) {
+      renderSponsors([], 'Database sponsor non configurato.');
+    } else {
+      const sponsorClient = window.supabase.createClient(liveNewsConfig.url, liveNewsConfig.publishableKey, {
+        auth: { persistSession: false, autoRefreshToken: false },
+      });
+      sponsorStorageClient = sponsorClient;
+      const refreshSponsors = async () => {
+        const { data, error } = await sponsorClient.from('sponsors')
+          .select('id, name, description, tier, image_path, website_url, sort_order, active')
+          .eq('active', true).order('sort_order').order('name');
+        if (error) {
+          renderSponsors([], 'Impossibile caricare gli sponsor. Riprova più tardi.');
           return;
         }
-        currentProfile = profile;
-        adminPanel.hidden = profile.role !== 'admin';
-        sponsorPanel.hidden = profile.role !== 'admin' && profile.can_manage_sponsors !== true;
-        if (!sponsorPanel.hidden) await loadSponsors();
-        document.querySelector('#role-pill').textContent = profile.role === 'admin' ? 'ADMIN' : 'STAFF';
-        document.querySelector('#staff-name').textContent = profile.full_name || currentUser.email;
-      }
-    } catch (error) {
-      setStatus(globalStatus, error.message);
-    } finally {
-      submit.disabled = false;
+        renderSponsors(data || []);
+      };
+      refreshSponsors().catch(() => renderSponsors([], 'Impossibile caricare gli sponsor. Riprova più tardi.'));
+      sponsorClient.channel('bet-public-sponsors')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'sponsors' }, refreshSponsors)
+        .subscribe();
     }
+  }
+
+  const newsDialog = document.createElement('dialog');
+  newsDialog.className = 'article-dialog';
+  newsDialog.setAttribute('aria-labelledby', 'article-dialog-title');
+  newsDialog.innerHTML = '<div class="article-dialog-inner"><button class="dialog-close" type="button" aria-label="Chiudi articolo">×</button><div class="dialog-cover"></div><div class="dialog-copy"><p class="eyebrow dialog-category"></p><time class="dialog-date"></time><h2 id="article-dialog-title"></h2><p class="dialog-summary"></p><div class="dialog-body"></div></div></div>';
+  document.body.append(newsDialog);
+  document.querySelectorAll('.news-grid').forEach((grid) => grid.addEventListener('click', (event) => {
+    const trigger = event.target.closest('[data-article-id]');
+    if (!trigger) return;
+    const item = sortedNews.find((entry) => entry.id === trigger.dataset.articleId);
+    if (!item) return;
+    newsDialog.querySelector('.dialog-category').textContent = item.category || 'BET / NEWS';
+    newsDialog.querySelector('.dialog-date').textContent = dateLabel(item.createdAt);
+    newsDialog.querySelector('#article-dialog-title').textContent = item.title;
+    newsDialog.querySelector('.dialog-summary').textContent = item.summary || '';
+    const cover = newsDialog.querySelector('.dialog-cover');
+    cover.replaceChildren();
+    if (item.imageUrl) {
+      const image = new Image();
+      image.src = item.imageUrl;
+      image.alt = '';
+      cover.append(image);
+      cover.hidden = false;
+    } else {
+      cover.hidden = true;
+    }
+    const story = newsDialog.querySelector('.dialog-body');
+    if (Array.isArray(item.body)) {
+      story.replaceChildren(...item.body.filter(Boolean).map((paragraph) => {
+        const element = document.createElement('p');
+        element.textContent = paragraph;
+        return element;
+      }));
+    } else {
+      const rawBody = item.body || '';
+      if (/<\/?[a-z][\s\S]*>/i.test(rawBody)) story.replaceChildren(cleanArticleHtml(rawBody));
+      else story.replaceChildren(...rawBody.split(/\n\s*\n/).map((paragraph) => paragraph.trim()).filter(Boolean).map((paragraph) => {
+        const element = document.createElement('p');
+        element.textContent = paragraph;
+        return element;
+      }));
+    }
+    newsDialog.showModal();
+  }));
+  newsDialog.querySelector('.dialog-close').addEventListener('click', () => newsDialog.close());
+  newsDialog.addEventListener('click', (event) => {
+    if (event.target === newsDialog) newsDialog.close();
   });
 
-  document.querySelector('#logout-button').addEventListener('click', async () => {
-    await supabaseClient.auth.signOut();
-    setLoggedOut('Sei uscito dall’area staff.');
-  }, { once: true });
-  supabaseClient.auth.onAuthStateChange((event, session) => {
-    if (event === 'SIGNED_OUT' || !session) {
-      setLoggedOut();
-    } else if (event === 'SIGNED_IN') {
-      window.setTimeout(() => {
-        if (dashboard.hidden) checkActiveProfile(session.user);
-      }, 0);
+  const revealObserver = new IntersectionObserver((entries) => entries.forEach((entry) => {
+    if (entry.isIntersecting) {
+      entry.target.classList.add('is-visible');
+      revealObserver.unobserve(entry.target);
     }
+  }), { threshold: 0.12 });
+  document.querySelectorAll('.value-card,.about-heading,.about-columns,.team-card,.team-note,.benefits article,.news-card,.legal-grid article').forEach((element) => {
+    element.classList.add('reveal');
+    revealObserver.observe(element);
   });
-  supabaseClient.auth.getSession().then(({ data }) => {
-    if (data.session) checkActiveProfile(data.session.user);
+
+  const timeline = document.querySelector('.timeline');
+  const timelineItems = [...document.querySelectorAll('.timeline-item')];
+  const trackSvg = timeline?.querySelector('.timeline-race-track');
+  const trackBase = trackSvg?.querySelector('.timeline-road-base');
+  const trackCenter = trackSvg?.querySelector('.timeline-road-center');
+  const trackProgress = trackSvg?.querySelector('.timeline-road-progress');
+  const trackCar = trackSvg?.querySelector('.timeline-f1-car');
+  const inspector = document.querySelector('.journey-inspector');
+  const inspectorTitle = inspector?.querySelector('.inspector-title');
+  const inspectorTag = inspector?.querySelector('.inspector-tag');
+  const inspectorMetricA = inspector?.querySelector('.metric-a');
+  const inspectorMetricB = inspector?.querySelector('.metric-b');
+  const inspectorOutput = inspector?.querySelector('.output-value');
+  const inspectorProgress = inspector?.querySelector('.inspector-progress b');
+  const inspectorDrawings = inspector?.querySelectorAll('.blueprint-drawing');
+  let activeTimelineStep = '';
+  let timelineTrackLength = 0;
+  const drawTimelineTrack = () => {
+    if (!timeline || !trackSvg || !timelineItems.length) return;
+    const bounds = trackSvg.getBoundingClientRect();
+    const width = Math.max(1, bounds.width);
+    const height = Math.max(1, bounds.height);
+    trackSvg.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
+    const points = timelineItems.map((item) => {
+      const box = item.querySelector('.timeline-index').getBoundingClientRect();
+      return { x: box.left + box.width / 2 - bounds.left, y: box.top + box.height / 2 - bounds.top };
+    });
+    let path = 'M ' + points[0].x + ' ' + points[0].y;
+    const bend = Math.min(62, Math.max(18, width * 0.07));
+    for (let i = 0; i < points.length - 1; i += 1) {
+      const from = points[i];
+      const to = points[i + 1];
+      const side = i % 2 === 0 ? 1 : -1;
+      const offset = side * bend;
+      const deltaY = to.y - from.y;
+      path += ' C ' + (from.x + offset) + ' ' + (from.y + deltaY * 0.34) + ', ' + (to.x + offset) + ' ' + (to.y - deltaY * 0.34) + ', ' + to.x + ' ' + to.y;
+    }
+    [trackBase, trackCenter, trackProgress].forEach((stroke) => stroke?.setAttribute('d', path));
+    timelineTrackLength = trackBase?.getTotalLength() || 0;
+    if (trackProgress && timelineTrackLength) {
+      trackProgress.style.strokeDasharray = String(timelineTrackLength);
+      trackProgress.style.strokeDashoffset = String(timelineTrackLength);
+    }
+  };
+  const tapeSection = document.querySelector('.manifesto');
+  const tape = document.querySelector('.manifesto-lines');
+  const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+  const updateScrollEffects = () => {
+    const view = window.innerHeight;
+    const hero = document.querySelector('.hero');
+    const heroVisual = document.querySelector('.car-stage');
+    if (hero && heroVisual) {
+      const heroRect = hero.getBoundingClientRect();
+      const pinnedHero = hero.querySelector('.hero-pinned');
+      const scrollRunway = Math.max(1, hero.offsetHeight - (pinnedHero ? pinnedHero.offsetHeight : 0));
+      const progress = reducedMotion.matches ? 0 : clamp((78 - heroRect.top) / scrollRunway, 0, 1);
+      const racecar = hero.querySelector('.racecar');
+      const exploded = Math.sin(progress * Math.PI);
+      heroVisual.style.transform = 'translateY(' + (progress * 14) + 'px)';
+      if (racecar) {
+        racecar.style.setProperty('--spin', (progress * 360) + 'deg');
+        [
+          ['.car-wheels', 0, -34], ['.car-chassis', 0, 20], ['.car-aero', -30, -10],
+          ['.car-cockpit', 0, -30], ['.car-wingplates', 0, -52], ['.car-wings', 42, 14],
+          ['.car-diffuser', 0, 40]
+        ].forEach(([selector, dx, dy]) => {
+          hero.querySelectorAll(selector).forEach((part) => {
+            part.style.transform = 'translate(' + (dx * exploded) + 'px,' + (dy * exploded) + 'px)';
+          });
+        });
+      }
+    }
+    if (tapeSection && tape) {
+      const rect = tapeSection.getBoundingClientRect();
+      const progress = reducedMotion.matches ? 0.5 : clamp((view - rect.top) / (view + rect.height), 0, 1);
+      const x = reducedMotion.matches ? 0 : -18 + progress * 36;
+      tape.style.transform = 'translate3d(' + x + 'vw,0,0) rotate(-10deg)';
+    }
+    if (timeline) {
+      const rect = timeline.getBoundingClientRect();
+      const amount = clamp((view * 0.78 - rect.top) / (rect.height + view * 0.2), 0, 1);
+      if (trackProgress && timelineTrackLength) {
+        trackProgress.style.strokeDashoffset = String(timelineTrackLength * (1 - amount));
+        const distance = timelineTrackLength * amount;
+        const point = trackBase.getPointAtLength(distance);
+        const ahead = trackBase.getPointAtLength(Math.min(timelineTrackLength, distance + 2));
+        const angle = Math.atan2(ahead.y - point.y, ahead.x - point.x) * 180 / Math.PI;
+        trackCar?.setAttribute('transform', 'translate(' + point.x + ' ' + point.y + ') rotate(' + (angle - 90) + ')');
+      }
+      const focusLine = view * 0.46;
+      const activeItem = timelineItems.reduce((closest, item) => {
+        const rect = item.getBoundingClientRect();
+        const center = rect.top + rect.height / 2;
+        return !closest || Math.abs(center - focusLine) < closest.distance ? { item, distance: Math.abs(center - focusLine) } : closest;
+      }, null)?.item;
+      timelineItems.forEach((item) => item.classList.toggle('is-active', item === activeItem));
+      if (activeItem && inspector && activeTimelineStep !== activeItem.dataset.step) {
+        activeTimelineStep = activeItem.dataset.step;
+        inspectorTitle.textContent = activeItem.querySelector('h3').textContent;
+        inspectorTag.textContent = activeItem.dataset.tag;
+        inspectorMetricA.textContent = activeItem.dataset.metricA;
+        inspectorMetricB.textContent = activeItem.dataset.metricB;
+        inspectorOutput.textContent = activeItem.dataset.output;
+        inspectorProgress.textContent = activeTimelineStep;
+        inspectorDrawings.forEach((drawing) => drawing.classList.toggle('is-current', drawing.classList.contains('blueprint-' + activeTimelineStep)));
+        inspector.classList.remove('is-updating');
+        void inspector.offsetWidth;
+        inspector.classList.add('is-updating');
+      }
+    }
+  };
+  timelineItems.forEach((item) => {
+    item.addEventListener('click', () => item.scrollIntoView({ behavior: reducedMotion.matches ? 'auto' : 'smooth', block: 'center' }));
+    item.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        item.scrollIntoView({ behavior: reducedMotion.matches ? 'auto' : 'smooth', block: 'center' });
+      }
+    });
   });
+  let ticking = false;
+  const onScroll = () => {
+    if (!ticking) {
+      window.requestAnimationFrame(() => { updateScrollEffects(); ticking = false; });
+      ticking = true;
+    }
+  };
+  window.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('resize', () => { drawTimelineTrack(); onScroll(); });
+  drawTimelineTrack();
+  document.fonts?.ready.then(() => { drawTimelineTrack(); updateScrollEffects(); });
+  updateScrollEffects();
+
+  const form = document.querySelector('#contact-form');
+  if (form) {
+    const status = form.querySelector('.form-status');
+    const getEmailDraft = () => {
+      const data = new FormData(form);
+      return {
+        subject: '[BET] ' + data.get('subject') + ' — ' + data.get('name'),
+        body: ['Nome: ' + data.get('name'), 'Email: ' + data.get('email'), '', data.get('message')].join('\n')
+      };
+    };
+    const copyEmailDraft = async () => {
+      if (!form.reportValidity()) return false;
+      const draft = getEmailDraft();
+      const text = 'A: info@baraccaengineering.it\nOggetto: ' + draft.subject + '\n\n' + draft.body;
+      try {
+        await navigator.clipboard.writeText(text);
+        status.textContent = 'Messaggio copiato. Puoi incollarlo nella tua email.';
+        return true;
+      } catch (_) {
+        const field = document.createElement('textarea');
+        field.value = text;
+        field.setAttribute('readonly', '');
+        field.style.position = 'fixed';
+        field.style.opacity = '0';
+        document.body.append(field);
+        field.select();
+        const copied = document.execCommand('copy');
+        field.remove();
+        status.textContent = copied ? 'Messaggio copiato. Puoi incollarlo nella tua email.' : 'La copia automatica non è riuscita: seleziona e copia i campi del modulo.';
+        return copied;
+      }
+    };
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (!form.reportValidity()) return;
+      const draft = getEmailDraft();
+      status.textContent = 'Apro il programma email; controlla la bozza e premi Invia.';
+      window.location.href = 'mailto:info@baraccaengineering.it?subject=' + encodeURIComponent(draft.subject) + '&body=' + encodeURIComponent(draft.body);
+    });
+    form.querySelector('.copy-email-button')?.addEventListener('click', copyEmailDraft);
+  }
 })();
+document.querySelectorAll(".team-card").forEach((card) => { card.addEventListener("click", () => { const active = !card.classList.contains("is-active"); document.querySelectorAll(".team-card.is-active").forEach((item) => { item.classList.remove("is-active"); item.setAttribute("aria-expanded", "false"); }); if (active) { card.classList.add("is-active"); card.setAttribute("aria-expanded", "true"); } }); card.addEventListener("keydown", (event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); card.click(); } }); });
+const sponsorPage = document.querySelector(".sponsor-page"); if (sponsorPage) { const packages = [...sponsorPage.querySelectorAll(".partner-package")]; sponsorPage.querySelectorAll("[data-tier-filter]").forEach((button) => button.addEventListener("click", () => { const tier = button.dataset.tierFilter; sponsorPage.querySelectorAll("[data-tier-filter]").forEach((item) => item.setAttribute("aria-pressed", String(item === button))); packages.forEach((section) => { section.hidden = tier !== "all" && section.dataset.tier !== tier; }); })); sponsorPage.querySelectorAll(".sponsor-card-trigger").forEach((button) => button.addEventListener("click", () => { const card = button.closest(".sponsor-card"); const open = !card.classList.contains("is-open"); sponsorPage.querySelectorAll(".sponsor-card.is-open").forEach((item) => { item.classList.remove("is-open"); item.querySelector(".sponsor-card-trigger")?.setAttribute("aria-expanded", "false"); }); if (open) { card.classList.add("is-open"); button.setAttribute("aria-expanded", "true"); } })); }
