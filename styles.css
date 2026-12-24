@@ -265,3 +265,7 @@ body.light .sponsor-website{color:#1b263b}
 .site-footer .footer-sponsor-logo{margin-left:0}
 @media(max-width:900px){.site-footer .footer-top{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:480px){.site-footer .footer-top{grid-template-columns:repeat(2,minmax(0,1fr))}.site-footer .footer-sponsor-logo,.site-footer .footer-contact{grid-column:1/-1}.site-footer .footer-contact{overflow-wrap:anywhere}}
+
+.contact-social-links{display:flex;flex-wrap:wrap;gap:8px 16px}
+.contact-social-links a{color:var(--text);text-decoration:underline;text-underline-offset:3px}
+.contact-social-links a:hover,.contact-social-links a:focus-visible{color:var(--accent)}
