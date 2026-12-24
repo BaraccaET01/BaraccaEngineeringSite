@@ -250,3 +250,9 @@ body.light .sponsor-website{color:#1b263b}
 @media(max-width:650px){
   .partner-packages{grid-template-columns:minmax(0,1fr);}
 }
+
+/* Collegamenti social nel footer */
+.social-icons a{width:34px;height:34px;border:1px solid var(--line);display:grid;place-items:center;transition:border-color .25s,transform .25s}
+.social-icons a:hover,.social-icons a:focus-visible{border-color:var(--accent);transform:translateY(-3px)}
+.social-icons a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+@media(prefers-reduced-motion:reduce){.social-icons a{transition:none;transform:none!important}}
